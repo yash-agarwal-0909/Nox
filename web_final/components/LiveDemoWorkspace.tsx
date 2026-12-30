@@ -6,7 +6,7 @@ import DemoVoiceReply from "./DemoVoiceReply";
 import DemoGlassOrb from "./DemoGlassOrb";
 import { voicePresentation, type BrowserVoice } from "./demo-voice-state";
 import {
-  DEFAULT_BRIEF, DemoApiError, demoApi, errorMessage, idempotencyKey, setDemoAccess, startRequest,
+  DEFAULT_BRIEF, DemoApiError, demoApi, errorMessage, idempotencyKey, startRequest,
   type DemoRun, type DemoSite, type DemoStatus,
 } from "./live-demo-api";
 import styles from "./live-demo.module.css";
@@ -32,8 +32,6 @@ function rememberRun(id: string | null) {
 export default function LiveDemoWorkspace({ active }: { active: boolean }) {
   const [site, setSite] = useState<DemoSite | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [needsAccess, setNeedsAccess] = useState(false);
-  const [accessInput, setAccessInput] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [issue, setIssue] = useState<number | null>(null);
   const [brief, setBrief] = useState(DEFAULT_BRIEF);
@@ -77,13 +75,9 @@ export default function LiveDemoWorkspace({ active }: { active: boolean }) {
           ...result, issues: [preferred, ...result.issues.filter((entry) => entry.number !== preferred.number)],
         } : result);
         setIssue((preferred ?? result.issues[0])?.number ?? null);
-        setNeedsAccess(false);
         setLoadError("");
       } catch (error) {
-        if (!controller.signal.aborted) {
-          setNeedsAccess(error instanceof DemoApiError && error.status === 401);
-          setLoadError(errorMessage(error));
-        }
+        if (!controller.signal.aborted) setLoadError(errorMessage(error));
       }
     };
     void load();
@@ -296,19 +290,7 @@ export default function LiveDemoWorkspace({ active }: { active: boolean }) {
             ) : (
               <div className={styles.emptyState}>
                 <strong>{loadError || (site ? "This repository has no open issues." : "Loading the GitHub backlog…")}</strong>
-                {needsAccess ? (
-                  <form className={styles.requestForm} onSubmit={(event) => {
-                    event.preventDefault();
-                    setDemoAccess(accessInput.trim());
-                    setAccessInput("");
-                    setLoadAttempt((attempt) => attempt + 1);
-                  }}>
-                    <label className={styles.fieldLabel} htmlFor="demo-access">Demo access code</label>
-                    <input id="demo-access" className={styles.promptInput} type="password" autoComplete="off"
-                      required maxLength={128} value={accessInput} onChange={(event) => setAccessInput(event.target.value)} />
-                    <button className={styles.secondaryButton} type="submit">Unlock demo</button>
-                  </form>
-                ) : (loadError || site) && (
+                {(loadError || site) && (
                   <button type="button" className={styles.secondaryButton} onClick={() => {
                     setLoadError("");
                     setSite(null);

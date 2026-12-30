@@ -3,7 +3,7 @@
 import { ArrowUp, MessageCircle, Mic, Pause, Play, RotateCcw, Square } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { demoApi, DemoApiError, demoHeaders, errorMessage, type DemoRun } from "./live-demo-api";
+import { demoApi, DemoApiError, errorMessage, type DemoRun } from "./live-demo-api";
 import type { BrowserVoice } from "./demo-voice-state";
 import styles from "./live-demo.module.css";
 
@@ -140,7 +140,7 @@ export default function DemoVoiceReply({
     setAudioUrl("");
     setAudioError("");
     setPlayback("preparing");
-    fetch(`/api/demo/runs/${run.id}/audio`, { headers: demoHeaders(), cache: "no-store", signal: controller.signal })
+    fetch(`/api/demo/runs/${run.id}/audio`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok || !response.headers.get("Content-Type")?.startsWith("audio/")) {
           throw new Error("The question audio couldn't load. Try playing it again.");

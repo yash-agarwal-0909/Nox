@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -44,14 +43,6 @@ async function proxy(
   const post = request.method === "POST";
   if (!(post ? POST_PATH : GET_PATH).test(path)) {
     return error("The demo endpoint was not found.", 404);
-  }
-  const code = process.env.PERSONAL_AGENT_DEMO_ACCESS_CODE;
-  if (code) {
-    const given = Buffer.from(request.headers.get("x-nox-demo-access") ?? "");
-    const expected = Buffer.from(code);
-    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
-      return error("Enter the live demo access code.", 401);
-    }
   }
   const token = process.env.PERSONAL_AGENT_DEMO_TOKEN;
   if (!token) return error("The live demo connection has not been configured.", 503);

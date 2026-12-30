@@ -69,25 +69,11 @@ export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "The live demo could not complete that step.";
 }
 
-let demoAccess = "";
-
-export function setDemoAccess(code: string) {
-  demoAccess = code;
-}
-
-export function demoHeaders(): Headers {
-  const headers = new Headers();
-  if (demoAccess) headers.set("x-nox-demo-access", demoAccess);
-  return headers;
-}
-
 export async function demoApi<T>(path: string, data?: object | Blob, signal?: AbortSignal): Promise<T> {
   const audio = data instanceof Blob;
-  const headers = demoHeaders();
-  if (data !== undefined) headers.set("Content-Type", audio ? data.type : "application/json");
   const response = await fetch(`/api/demo${path}`, {
     method: data === undefined ? "GET" : "POST",
-    headers,
+    headers: data === undefined ? undefined : { "Content-Type": audio ? data.type : "application/json" },
     body: data === undefined ? undefined : audio ? data : JSON.stringify(data),
     cache: "no-store",
     signal,

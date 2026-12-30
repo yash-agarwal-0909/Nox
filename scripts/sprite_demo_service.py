@@ -48,14 +48,12 @@ def main():
     private_dir()
     if args.action == "prepare":
         private_value("token", secrets.token_hex(32))
-        private_value("access-code", secrets.token_urlsafe(24))
         private_value("demo.toml", 'git_transport = "https-gh"')
         return
 
     environment = os.environ.copy()
     environment["PERSONAL_AGENT_DEMO_TOKEN"] = private_value("token")
     if args.action == "web":
-        environment["PERSONAL_AGENT_DEMO_ACCESS_CODE"] = private_value("access-code")
         environment["PERSONAL_AGENT_DEMO_URL"] = "http://127.0.0.1:8767"
         node = shutil.which("node")
         if not node:
