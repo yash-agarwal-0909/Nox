@@ -1,0 +1,40 @@
+<section class="page-band">
+  <div class="frame">
+    <h1>Try the live demo</h1>
+    <p>Browse live GitHub issues and prepare a delegation. An operator reviews public requests before any worker starts.</p>
+  </div>
+</section>
+<div class="frame workspace">
+  <section class="issue-workbench" aria-labelledby="issue-heading">
+    <div class="section-heading"><h2 id="issue-heading">GitHub backlog</h2><button class="button button-small button-secondary" id="use-example" type="button">Use example</button></div>
+    <form id="repo-form">
+      <label for="repository">Repository URL</label>
+      <div class="input-action">
+        <input id="repository" name="repository" type="url" placeholder="https://github.com/owner/repository" required maxlength="240">
+        <button class="button button-dark" id="load-issues" type="submit">Load issues</button>
+      </div>
+    </form>
+    <p class="field-message" id="repo-message" role="status"></p>
+    <div class="issue-toolbar" id="issue-toolbar" hidden>
+      <form class="issue-lookup" id="issue-lookup"><label for="issue-number">Issue number</label><div class="input-action">
+        <input id="issue-number" type="number" inputmode="numeric" min="1" placeholder="42" required>
+        <button class="button button-small button-secondary" type="submit">Find issue</button>
+      </div></form>
+      <button class="button button-small button-secondary" type="button" id="select-all">Select backlog</button>
+    </div>
+    <div id="issues" aria-label="GitHub issues"><p class="empty-state">Load a repository to see its open issues.</p></div>
+  </section>
+  <section class="request-panel" aria-labelledby="brief-heading">
+    <h2 id="brief-heading">Delegation brief</h2>
+    <p id="submission-scope">An operator must approve execution. Keep private information out of the prompt because anyone with the request link can read it.</p>
+    <form id="request-form">
+      <label for="prompt">What should the agent do?</label>
+      <textarea id="prompt" name="prompt" rows="7" maxlength="2000" placeholder="Describe the change and how it should be verified." required></textarea>
+      <div class="field-message" id="selection" role="status">0 issues selected</div>
+      <label class="confirm-check" id="start-confirm" hidden><input type="checkbox" id="approve-run">I approve the selected issues and this prompt.</label>
+      <button class="button button-primary" id="submit-request" type="submit" disabled>Submit request</button>
+      <p class="field-message" id="request-error" role="status"></p>
+    </form>
+    <div class="owner-note"><a href="/runs">Open the owner workspace</a><span> for approved runs and browser clarifications.</span></div>
+  </section>
+</div>

@@ -161,6 +161,8 @@ The developer may open another interactive CLI session in the Sprite and say:
 
 The status/control skill forwards these requests to the background service. Changes to durable preferences must be explicitly confirmed and scoped; a one-time answer must not automatically become a universal policy.
 
+The installed CLI exposes a delegation report, job controls, explicitly confirmed repository decisions, and temporary channel snoozes. The scheduler rechecks work while awake. The documented Fly automation invokes the same private CLI for scheduled checks while a Sprite is asleep. [Operator workflows](README.md#manage-an-existing-delegation)
+
 ---
 
 ## 5. Architecture and roles
@@ -398,6 +400,8 @@ The service, not an LLM, enforces allowlisted recipients, contact windows, quiet
 
 The manager determines whether a meaningful question requires human judgment. The service may batch related questions. Unanswered requests remain visible and queued; continue independent work where allowed.
 
+The implemented flow uses a structured, persisted manager assessment to detect questions. The default is `local`. Each delegation may explicitly opt into `discord` or `discord-then-voice`, binding the enabled destinations to the owner's configuration. SIP fallback requires verification that the Discord reply window expired without a confirmation. A linked `skip` stops outreach while leaving the question open. See the [automatic outreach policy and acceptance procedure](README.md#automatic-clarification-outreach) for the configuration, defaults, and limits.
+
 ### MVP clarification path
 
 1. Worker submits clarification.
@@ -627,7 +631,8 @@ Use fake adapters, fake connector clients, controlled clocks and temporary Git r
 | Test | Expected result |
 |---|---|
 | Submit valid delegation twice with same idempotency key | One durable delegation and one queue item per issue |
-| Submit repository outside allowlist or unauthorized action | Rejected before starting worker or connector request |
+| Submit an invalid repository name or omit required issue approval | Rejected before starting the worker |
+| Delegate to a repository inaccessible with the configured GitHub credentials | The worker stops when GitHub or native Git denies access |
 | Dependencies contain missing references or cycle | Block scheduling and surface validation error |
 | Prerequisite PR is open but its changes not yet available on base | Dependent worker remains blocked |
 | Worker event reports a session ID | Persist ID immediately, correlate exact job |

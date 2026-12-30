@@ -1,0 +1,226 @@
+.workspace {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding: 70px 46px 30px;
+  color: #1d211b;
+  font-family: "Geist", "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+}
+
+.header {
+  flex: none;
+  padding-bottom: 18px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid rgba(29, 33, 27, 0.11);
+}
+
+.header h2 {
+  font-size: 31px;
+  line-height: 1.05;
+  font-weight: 380;
+  letter-spacing: -0.03em;
+}
+
+.header p {
+  margin-top: 8px;
+  color: #555951;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 178px minmax(0, 1fr);
+  gap: 26px;
+  flex: 1;
+  min-height: 0;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  gap: 4px;
+  max-height: 100%;
+  overflow: auto;
+  padding: 2px;
+}
+
+.nav a {
+  padding: 9px 10px;
+  border-radius: 8px;
+  color: #454b41;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.3;
+}
+
+.nav a:hover {
+  background: rgba(253, 252, 249, 0.64);
+  color: #1d211b;
+}
+
+.guide {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 14px 16px 26px;
+  border-left: 1px solid rgba(29, 33, 27, 0.11);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(29, 33, 27, 0.24) transparent;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.guide section + section {
+  margin-top: 28px;
+  padding-top: 23px;
+  border-top: 1px solid rgba(29, 33, 27, 0.11);
+}
+
+.guide h3 {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.guide h4 {
+  margin-top: 16px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.guide :is(p, ul, figure) {
+  margin-top: 10px;
+}
+
+.guide :is(p, ul) {
+  max-width: 75ch;
+}
+
+.guide ul {
+  padding-inline-start: 1.25em;
+  list-style-type: disc;
+}
+
+.guide li + li {
+  margin-top: 5px;
+}
+
+.guide a {
+  color: #435537;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.guide .links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  row-gap: 4px;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.note {
+  max-width: 75ch;
+  margin-top: 14px;
+  padding: 10px 14px 11px;
+  border: 1px solid rgba(53, 74, 46, 0.19);
+  border-radius: 8px;
+  background: rgba(96, 118, 82, 0.09);
+}
+
+.guide .note h4 {
+  margin: 0;
+  color: #2e4227;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.guide .note p {
+  margin-top: 4px;
+}
+
+.workspace :focus-visible {
+  outline: 2px solid #52694b;
+  outline-offset: 2px;
+}
+
+.guide:focus-visible {
+  outline-offset: -2px;
+}
+
+.guide figure {
+  overflow: hidden;
+  border: 1px solid rgba(29, 33, 27, 0.12);
+  border-radius: 10px;
+  background: rgba(253, 252, 249, 0.54);
+}
+
+.guide figcaption {
+  padding: 6px 12px;
+  border-bottom: 1px solid rgba(29, 33, 27, 0.09);
+  color: #555951;
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.guide pre {
+  padding: 9px 12px 11px;
+  white-space: pre-wrap;
+}
+
+.guide code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.87em;
+}
+
+@media (max-width: 730px) {
+  .workspace {
+    padding: 62px 19px 17px;
+  }
+
+  .header {
+    margin-bottom: 10px;
+    padding-bottom: 12px;
+  }
+
+  .header h2 {
+    font-size: 26px;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 9px;
+  }
+
+  .nav {
+    flex-direction: row;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .nav a {
+    display: flex;
+    align-items: center;
+    flex: none;
+    min-height: 33px;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+
+  .guide {
+    padding: 12px 6px 12px 2px;
+    border-top: 1px solid rgba(29, 33, 27, 0.11);
+    border-left: 0;
+  }
+}

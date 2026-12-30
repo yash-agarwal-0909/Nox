@@ -1,0 +1,6 @@
+{
+  "generator": "OpenAI ImageGen",
+  "purpose": "Industrial desk photograph for the incoming-call illustration",
+  "prompt": "A wide 3:2 editorial product photography background plate for a polished minimalist engineering product website. Macro architectural still life of overlapping warm gray brushed aluminum desk surfaces, hard angled side daylight and broad soft precise shadows, closest to a premium quiet industrial design studio. Warm gray and gray olive monochrome palette, medium-light tonal range, tactile subtle detail. Tight close crop, wide uninterrupted empty central space for separately overlaid product UI. A dark aluminum edge enters the upper right corner, diagonal daylight crosses the lower right. No objects in the center, no phones, no screens, no devices, no people, no text, no typography, no logos, no glowing effects. Realistic high end photography, simple two or three planar forms.",
+  "processing": "Resized to 1100 pixels wide and encoded as WebP. Phone, waveform, text, and call states are rendered in HTML and CSS."
+}

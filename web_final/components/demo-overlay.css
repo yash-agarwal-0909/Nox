@@ -1,0 +1,504 @@
+.demo-morph-blocker {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  background: transparent;
+}
+
+.demo-morph-blocker[data-open="true"] {
+  pointer-events: auto;
+}
+
+.demo-morph-layer {
+  --dock-width: min(316px, calc(100vw - 24px));
+  --bubble-inset: 24px;
+  --bubble-radius: 40px;
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+}
+
+/* ---------- Liquid glass dock ---------- */
+
+.demo-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 29px;
+  z-index: 0;
+  width: var(--dock-width);
+  height: 58px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  font-family: "Geist", "IBM Plex Sans", system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.demo-dock-base {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 29px;
+  background:
+    linear-gradient(
+      112deg,
+      rgba(255, 244, 249, 0.25) 0%,
+      rgba(255, 255, 255, 0.58) 26%,
+      rgba(235, 246, 253, 0.3) 52%,
+      rgba(255, 255, 255, 0.48) 76%,
+      rgba(229, 222, 245, 0.32) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.52) 0%,
+      rgba(247, 245, 251, 0.38) 48%,
+      rgba(222, 217, 237, 0.42) 100%
+    );
+  -webkit-backdrop-filter: blur(14px) saturate(1.16);
+  backdrop-filter: blur(14px) saturate(1.16);
+  box-shadow:
+    0 16px 34px -18px rgba(33, 29, 45, 0.3),
+    0 5px 14px -8px rgba(33, 29, 45, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.46),
+    inset 0 0 18px rgba(255, 255, 255, 0.16);
+  transform-origin: center center;
+  will-change: opacity, transform;
+}
+
+.demo-dock-base::before {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: 1px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.96) 18%,
+    rgba(255, 255, 255, 0.96) 82%,
+    transparent
+  );
+}
+
+.demo-dock-base::after {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 0;
+  height: 42%;
+  border-radius: 0 0 29px 29px;
+  background: linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.26),
+    rgba(255, 255, 255, 0)
+  );
+  pointer-events: none;
+}
+
+.demo-dock-items {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 112px 1fr;
+  align-items: center;
+  height: 100%;
+}
+
+.demo-dock-highlight,
+.demo-morph-chip {
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  background:
+    radial-gradient(45% 69% at 0% 50%, rgba(242, 249, 255, 0.65), transparent),
+    radial-gradient(45% 69% at 100% 50%, rgba(226, 219, 249, 0.55), transparent),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.58), transparent 27% 67%, rgba(233, 226, 249, 0.64));
+  backdrop-filter: blur(4px) saturate(1.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 1px 0 3px rgba(202, 228, 249, 0.57),
+    inset -1px 0 3px rgba(208, 190, 245, 0.55),
+    0 12px 24px -12px rgba(33, 29, 45, 0.44);
+}
+
+.demo-dock-highlight {
+  --lens-spring: linear(0, 0.075 13%, 0.58 31%, 0.94 45%, 1.115 60%, 1.07 70%, 0.984 84%, 1);
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  width: 112px;
+  height: 68px;
+  box-sizing: border-box;
+  border-radius: 28px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.96);
+  transition:
+    left 540ms var(--lens-spring) 150ms,
+    width 540ms var(--lens-spring) 150ms,
+    transform 250ms ease,
+    opacity 150ms ease;
+}
+
+.demo-dock-highlight::before,
+.demo-dock-highlight::after,
+.demo-morph-chip::before,
+.demo-morph-chip::after {
+  content: "";
+  position: absolute;
+  inset-inline: 19%;
+  height: 10px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, rgba(205, 234, 250, 0.24), rgba(255, 255, 255, 0.8) 48%, rgba(220, 207, 249, 0.30));
+  filter: blur(0.5px);
+}
+
+.demo-dock-highlight::before {
+  top: 1px;
+}
+
+.demo-dock-highlight::after {
+  bottom: 1px;
+  opacity: 0.72;
+}
+
+.demo-dock[data-interactive="false"] .demo-dock-highlight {
+  visibility: hidden;
+}
+
+.demo-morph-layer[data-docked="true"]:has(.demo-morph-toggle:focus-visible) .demo-dock-highlight {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+  transition-delay: 0s;
+}
+
+.demo-morph-layer[data-docked="true"]:has([data-kind="setup"]:focus-visible) .demo-dock-highlight {
+  left: calc(75% + 28px);
+  width: min(96px, calc(50% - 56px));
+}
+
+@media (hover: hover) {
+  .demo-morph-layer[data-docked="true"]:has(.demo-morph-toggle:hover) .demo-dock-highlight {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+    transition-delay: 0s;
+  }
+
+  .demo-morph-layer[data-docked="true"]:has([data-kind="demo"]:hover) .demo-dock-highlight {
+    left: 50%;
+    width: 112px;
+  }
+
+  .demo-morph-layer[data-docked="true"]:has([data-kind="setup"]:hover) .demo-dock-highlight {
+    left: calc(75% + 28px);
+    width: min(96px, calc(50% - 56px));
+  }
+}
+
+.demo-morph-layer[data-docked="true"] .demo-morph-pill-shadow,
+.demo-morph-layer[data-docked="true"] .demo-morph-bubble,
+.demo-morph-toggle[data-current="false"] .demo-morph-lens {
+  visibility: hidden;
+}
+
+.demo-dock-brand {
+  justify-self: start;
+  margin-left: 22px;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  color: rgba(22, 24, 23, 0.74);
+  will-change: opacity, transform;
+}
+
+.demo-dock-setup-slot {
+  justify-self: center;
+  width: min(96px, 100%);
+}
+
+/* ---------- Morphing glass bubble + lens ---------- */
+
+.demo-morph-pill-shadow {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 1;
+  width: 112px;
+  height: 68px;
+  transform: translateX(-50%);
+  border-radius: 26px;
+  pointer-events: none;
+  box-sizing: border-box;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.62),
+    0 14px 28px -10px rgba(33, 29, 45, 0.3),
+    0 4px 10px -4px rgba(33, 29, 45, 0.14);
+}
+
+/* The full-size shell has one painted surface. The dock lens supplies
+   the live glass effect while the shell fades in and takes over. */
+.demo-morph-bubble {
+  position: fixed;
+  inset: var(--bubble-inset);
+  z-index: 2;
+  box-sizing: border-box;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  border-radius: var(--bubble-radius);
+  background: linear-gradient(90deg, #faf9f7 42%, #cec9e1);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.demo-morph-content {
+  position: fixed;
+  inset: calc(var(--bubble-inset) + 1px);
+  z-index: 3;
+  overflow: hidden;
+  border-radius: calc(var(--bubble-radius) - 1px);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.demo-morph-content[data-visible="true"] {
+  visibility: visible;
+}
+
+.demo-morph-content[data-interactive="true"] {
+  pointer-events: auto;
+}
+
+.demo-morph-panel {
+  height: 100%;
+}
+
+.demo-morph-content [data-demo-anim] {
+  will-change: transform, opacity;
+}
+
+.demo-morph-toggle {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 3;
+  width: 112px;
+  height: 68px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 26px;
+  background: transparent;
+  color: #1d211b;
+  font-family: "Geist", "IBM Plex Sans", system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+  appearance: none;
+  -webkit-appearance: none;
+  transform: translateX(-50%);
+  transform-origin: center center;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  will-change: transform;
+}
+
+.demo-morph-toggle:focus-visible {
+  outline: 2px solid rgba(82, 105, 75, 0.78);
+  outline-offset: -3px;
+}
+
+.demo-morph-toggle[data-kind="setup"] {
+  left: calc(50% + (var(--dock-width) + 112px) / 4);
+  width: min(96px, calc((var(--dock-width) - 112px) / 2));
+}
+
+.demo-morph-toggle[data-current="true"] {
+  z-index: 4;
+}
+
+.demo-morph-lens {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--morph-lens-opacity, 1);
+  background:
+    radial-gradient(
+      84% 48% at 50% 0%,
+      rgba(255, 255, 255, 0.82) 0%,
+      rgba(255, 255, 255, 0.18) 55%,
+      rgba(255, 255, 255, 0) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.08) 38%,
+      rgba(255, 255, 255, 0) 62%,
+      rgba(206, 201, 225, 0.22) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.58),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  transition: filter 170ms ease;
+  will-change: opacity;
+}
+
+.demo-morph-lens::before {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 3px;
+  height: 12px;
+  border-radius: 50%;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72),
+    rgba(255, 255, 255, 0)
+  );
+  filter: blur(0.6px);
+}
+
+.demo-morph-lens::after {
+  content: "";
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 4px;
+  height: 9px;
+  border-radius: 50%;
+  background: linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.48),
+    rgba(255, 255, 255, 0)
+  );
+  opacity: 0.7;
+}
+
+@media (hover: hover) {
+  .demo-morph-toggle:hover .demo-morph-lens {
+    filter: brightness(1.04);
+  }
+}
+
+.demo-morph-chip {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--morph-chip-opacity, 0);
+}
+
+.demo-morph-label {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.demo-morph-label-item {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1c1f1c;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+
+.demo-morph-lens-label {
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 1px;
+  font-size: 11px;
+  font-weight: 550;
+  letter-spacing: 0.015em;
+  opacity: var(--morph-label-opacity, 1);
+  transform: translateY(var(--morph-label-offset, 0px));
+}
+
+.demo-morph-toggle[data-kind="setup"] .demo-morph-lens-label {
+  flex-direction: row;
+  gap: 5px;
+  color: #454740;
+  transition: color 170ms ease;
+}
+
+.demo-morph-toggle[data-kind="setup"]:hover .demo-morph-lens-label {
+  color: #1c1f1c;
+}
+
+.demo-morph-lens-label svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+  filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.58));
+}
+
+.demo-morph-toggle[data-kind="setup"] .demo-morph-lens-label svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  filter: none;
+}
+
+.demo-morph-chip::before { top: 2px; height: 6px; }
+.demo-morph-chip::after { bottom: 2px; height: 6px; opacity: .72; }
+
+.demo-morph-toggle:hover .demo-morph-chip {
+  filter: brightness(1.07);
+}
+
+.demo-morph-close-label {
+  opacity: var(--morph-close-opacity, 0);
+  transform: translateY(var(--morph-close-offset, 5px));
+}
+
+@media (max-width: 360px) {
+  .demo-morph-layer {
+    --dock-width: calc(100vw - 20px);
+  }
+
+  .demo-dock-brand {
+    margin-left: 15px;
+  }
+}
+
+@media (max-width: 639px) {
+  .demo-morph-layer {
+    --bubble-radius: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-dock-base,
+  .demo-morph-bubble,
+  .demo-morph-toggle,
+  .demo-morph-lens,
+  .demo-morph-label-item,
+  .demo-morph-content [data-demo-anim] {
+    will-change: auto;
+  }
+
+  .demo-dock-highlight,
+  .demo-morph-lens,
+  .demo-morph-toggle[data-kind="setup"] .demo-morph-lens-label {
+    transition: none;
+  }
+}

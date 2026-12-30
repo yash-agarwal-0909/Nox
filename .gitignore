@@ -3,3 +3,9 @@ __pycache__/
 .venv/
 .env
 *.sqlite3*
+/build/
+/dist/
+/web/node_modules/
+*.egg-info/
+/.impeccable/hook.cache.json
+/.impeccable/review/

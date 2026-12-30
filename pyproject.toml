@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "personal-agent"
+version = "0.1.0"
+description = "Private engineering backlog supervisor for a Fly.io Sprite"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+voice-test = ["aiohttp>=3.13.3,<4"]
+
+[project.scripts]
+personal-agent = "personal_agent.cli:main"
+personal-agent-service = "personal_agent.main:main"
+personal-agent-worker = "personal_agent.worker:main"
+personal-agent-backlog = "personal_agent.backlog:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
