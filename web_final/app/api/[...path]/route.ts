@@ -1,6 +1,6 @@
 const upstreamBase =
-  process.env.PERSONAL_AGENT_WEB_URL ??
-  process.env.PERSONAL_AGENT_API_URL ??
+  process.env.NOX_WEB_URL ??
+  process.env.NOX_API_URL ??
   "http://127.0.0.1:8765";
 
 export const dynamic = "force-dynamic";

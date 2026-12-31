@@ -1,0 +1,104 @@
+<section class="page-band">
+  <div class="frame">
+    <h1>Set up your own agent</h1>
+    <p>Use Codex on your Sprite. Add the browser workspace and outreach channels as needed.</p>
+  </div>
+</section>
+<div class="frame guide-layout">
+  <aside class="guide-nav"><nav aria-label="Setup sections">
+    <a href="#sprite">1. Prepare a Sprite</a><a href="#install">2. Install and verify</a>
+    <a href="#browser">Browser workspace</a><a href="#example">Reproduce the demo</a>
+    <a href="#outreach">Optional outreach</a><a href="#troubleshoot">Troubleshooting</a>
+  </nav></aside>
+  <article class="guide">
+    <section id="sprite">
+      <h2>1. Prepare a Sprite</h2>
+      <p>Install the Fly CLI locally and use a Sprite you administer. Inside it, use the official Codex CLI with your own ChatGPT login. Give the Sprite access to the GitHub connector and verify native Git credentials for the authorized repository.</p>
+      <figure class="command"><figcaption>Local terminal</figcaption><pre><code>fly auth login
+fly orgs list
+fly sprites list -o "$ORG"
+fly sprites console -o "$ORG" -s "$SPRITE"</code></pre></figure>
+      <p>If you need a new Sprite, run <code>fly sprites create -o "$ORG" "$SPRITE" --skip-console</code> before opening the console. Set <code>ORG</code> and <code>SPRITE</code> to your organization slug and Sprite name.</p>
+      <figure class="command"><figcaption>Inside the Sprite</figcaption><pre><code>codex login
+gh auth login --hostname github.com --git-protocol https --web
+sprite-env connectors find github</code></pre></figure>
+      <p>Grant the Sprite access to the GitHub connector in the Fly dashboard. The connector handles GitHub API calls. GitHub CLI authentication supplies Git access to the authorized repository.</p>
+      <p><a href="https://docs.fly.io/sprites/quickstart">Fly.io Sprites quickstart</a> and <a href="https://docs.fly.io/sprites/sprites-2/connectors">connector configuration</a></p>
+    </section>
+    <section id="install">
+      <h2>2. Install and verify</h2>
+      <p>From your deployed NOX source directory, install the agent and start a new Codex session so it picks up the installed skills. Give Codex the GitHub repository or issue link when you request work.</p>
+      <figure class="command"><figcaption>Inside the Sprite</figcaption><pre><code>bash install.sh --register
+"$HOME/.local/bin/nox" doctor --connectors</code></pre></figure>
+    </section>
+    <section id="browser">
+      <h2>Browser workspace</h2>
+      <p>For public issue browsing and request intake, run the site without an agent config. The inbox stores requests for owner review. It holds no Codex or connector credentials.</p>
+      <figure class="command"><figcaption>Public demo process</figcaption><pre><code>PYTHONPATH=src python3 -m nox.web</code></pre></figure>
+      <p>On the agent host, launch a separate loopback workspace with the profile and an owner-approved issue policy. Enter its printed access code on the Execution page. Run from the same source directory to review the local demo inbox, or pass the same absolute <code>--inbox</code> path to both processes.</p>
+      <figure class="command"><figcaption>Owner workspace</figcaption><pre><code>PYTHONPATH=src python3 -m nox.web --port 8766 \
+  --config "$HOME/.config/nox/config.toml" \
+  --repo OWNER/REPO --policy approved-policy.json</code></pre></figure>
+      <p>For a remote Sprite, forward the local port over an authorized SSH connection.</p>
+      <figure class="command"><figcaption>Local terminal</figcaption><pre><code>ssh -N -L 127.0.0.1:8766:127.0.0.1:8766 "${SPRITE}--default--${ORG}@sprites.dev"</code></pre></figure>
+    </section>
+    <section id="example">
+      <h2>Reproduce the demo</h2>
+      <p>The public picker loads current issues from <a href="https://github.com/superfly/flyctl">superfly/flyctl</a>. It selects <a href="https://github.com/superfly/flyctl/issues/6439">issue #6439</a> when open, or another open issue when that one is unavailable.</p>
+      <figure class="command"><figcaption>Public demo prompt</figcaption><pre><code>Solve the selected issue. Keep the change focused, run the approved tests, and open a pull request for review.</code></pre></figure>
+      <p>The verified personal installation used <a href="https://github.com/yash-agarwal-0909/personal-agent-test/issues/17">issue #17 in yash-agarwal-0909/personal-agent-test</a> and produced <a href="https://github.com/yash-agarwal-0909/personal-agent-test/pull/18">PR #18</a>. This repository requires GitHub access. To reproduce the workflow on your own installation, use the same approved issue if you have access, or create an equivalent issue in your own test repository. Approve edits to <code>scripts/discord_digest_layout.py</code> and <code>tests/test_discord_digest_layout.py</code>.</p>
+      <figure class="command"><figcaption>Issue #17 delegation prompt</figcaption><pre><code>Ask the developer which digest layout to use and wait for the linked Discord server reply.</code></pre></figure>
+      <figure class="command"><figcaption>Example approved-policy.json for issue #17</figcaption><pre><code>{
+  "17": {
+    "paths": ["scripts/discord_digest_layout.py", "tests/test_discord_digest_layout.py"],
+    "test": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_discord_digest_layout.py", "-v"],
+    "depends_on": []
+  }
+}</code></pre></figure>
+      <p>Approve the issue policy before delegating. For a browser clarification, choose and confirm an option in the Execution view. For the original channel workflow, explicitly choose <code>--contact discord-channel</code> in the CLI.</p>
+    </section>
+    <section id="outreach">
+      <h2>Optional communication channels</h2>
+      <h3>Discord</h3>
+      <p>Grant the Sprite access to the Discord connector. Configure the authorized user and, for server outreach, the channel ID in <code>[contact]</code>. The bot needs View Channel, Send Messages and Read Message History. New CLI delegations use the saved route automatically.</p>
+      <h3>Telnyx and Deepgram</h3>
+      <p>Create and grant both connectors to your Sprite in the Fly dashboard. Keep the Telnyx application, SIP destination, webhook URL and public key in the owner-only <code>voice.toml</code>. Register only the verified webhook receiver as public. Match <code>sip_destination</code> in your contact profile and install the receiver dependency in the agent environment.</p>
+      <figure class="command"><figcaption>Inside the Sprite</figcaption><pre><code>agent_python="${XDG_DATA_HOME:-$HOME/.local/share}/nox/.venv/bin/python"
+"$agent_python" -m ensurepip
+"$agent_python" -m pip install 'aiohttp&gt;=3.13.3,&lt;4'
+sprite-env connectors find telnyx
+sprite-env connectors find deepgram
+nox doctor --connectors</code></pre></figure>
+      <p>Store provider API credentials in the Fly connectors. Keep the SIP app’s <code>connection_id</code>, <code>from_number</code>, <code>sip_destination</code>, <code>webhook_url</code>, and <code>telnyx_public_key</code> in the owner-only profile. Use a registered SIP client such as Linphone.</p>
+      <h3>Reproduce a clarification</h3>
+      <p>Use a fresh issue in your authorized test repository. Its acceptance criteria should explicitly ask the developer to choose between two options. Copy the policy shape above with that issue’s approved files and test command. Add an outreach window and recipient to the contact profile, then run <code>sprite-env service restart SERVICE_NAME</code> with your registered service name.</p>
+      <figure class="command"><figcaption>Contact profile example</figcaption><pre><code>[contact]
+discord_recipient = "YOUR_DISCORD_USER_ID"
+discord_channel = "YOUR_CHANNEL_ID"
+timezone = "Asia/Kolkata"
+window_start = "09:00"
+window_end = "20:00"
+reply_minutes = 15
+# sip_destination = "sip:developer@example.com"</code></pre></figure>
+      <figure class="command"><figcaption>Opt in to Discord</figcaption><pre><code>nox delegate --repo OWNER/REPO --issue ISSUE_NUMBER \
+  --idempotency-key outreach-discord-demo --policy approved-policy.json \
+  --contact discord-channel
+nox status DELEGATION_ID</code></pre></figure>
+      <p>Use Discord’s Reply action on the exact manager message and enter <code>confirm 2</code> to select option 2. Check that the same worker resumes, its approved tests pass, and the run links to a PR. Compare the default branch with its pre-test commit.</p>
+      <p>For SIP fallback, delegate a fresh approved issue with the saved voice route. After confirmed Discord delivery, let the reply window expire during your allowed hours. Answer the SIP call and say one of the offered choices. In Discord, select YES to accept the interpretation or Other to enter a correction.</p>
+      <p>Run <code>python3 setup-nox.py</code> to save the Discord application public key and print both HTTPS callback URLs. Save the Discord URL under Interactions Endpoint URL and the Telnyx URL under the Voice API application's Webhook URL.</p>
+      <p>If Discord delivery fails or is uncertain, the question stays open for a local answer. A linked <code>skip</code> stops outreach. For the HTTPS receiver preflight and manually authorized call procedure, see the project’s voice guide.</p>
+      <p><a href="https://github.com/yash-agarwal-0909/personal-agent-test#install-on-the-sprite">Voice receiver and preflight</a> · <a href="https://github.com/yash-agarwal-0909/personal-agent-test#answer-a-blocker">Outreach configuration</a></p>
+    </section>
+    <section id="troubleshoot">
+      <h2>Troubleshooting</h2>
+      <ul class="guide-list">
+        <li>Check the private service and connector grants with <code>nox doctor --connectors</code>.</li>
+        <li>If the public picker is rate-limited, open the repository on GitHub or retry later. Private repositories require the owner workspace and GitHub connector access.</li>
+        <li>If a run is held, check <code>nox report DELEGATION_ID</code> on the Sprite for the stored state.</li>
+        <li>Keep the owner workspace on loopback. A public review queue can share an inbox with the owner process, while the control socket stays private.</li>
+      </ul>
+      <p><a href="https://github.com/yash-agarwal-0909/personal-agent-test">Project repository</a></p>
+    </section>
+  </article>
+</div>

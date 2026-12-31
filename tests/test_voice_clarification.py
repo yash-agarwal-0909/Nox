@@ -6,13 +6,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock
 
-from personal_agent.adapters.codex import CodexRuntime, RuntimeFailure
-from personal_agent.adapters.fake import FakeRuntime
-from personal_agent.api import ControlAPI, ControlServer
-from personal_agent.config import Config
-from personal_agent.db import Store
-from personal_agent.models import ControlError, DelegationRequest
-from personal_agent.voice_clarification import VoiceQuestion, VoiceReceipt, read_question
+from nox.adapters.codex import CodexRuntime, RuntimeFailure
+from nox.adapters.fake import FakeRuntime
+from nox.api import ControlAPI, ControlServer
+from nox.config import Config
+from nox.db import Store
+from nox.models import ControlError, DelegationRequest
+from nox.voice_clarification import VoiceQuestion, VoiceReceipt, read_question
 
 
 SESSION = "2445b79e-4b74-4e77-972c-d0959d5808f1"

@@ -159,7 +159,7 @@ def check_git_transport(repository: str, transport: str) -> dict[str, object]:
             return {**attempt, "failure": "github_cli_missing"}
         settings += ("-c", "credential.helper=", "-c", "credential.https://github.com.helper=!gh auth git-credential")
 
-    with tempfile.TemporaryDirectory(prefix="personal-agent-preflight-") as root:
+    with tempfile.TemporaryDirectory(prefix="nox-preflight-") as root:
         checkout = str(Path(root) / "checkout")
         code, output = run("git", *settings, "clone", "--depth", "1", url, checkout, git=True, include_stderr=True)
         if code != 0:
@@ -168,7 +168,7 @@ def check_git_transport(repository: str, transport: str) -> dict[str, object]:
         if code != 0:
             return {**attempt, "stage": "checkout_head", "exit_code": code, "failure": "head_unavailable"}
         attempt["checkout"] = True
-        branch = f"refs/heads/personal-agent-preflight-{uuid4().hex}"
+        branch = f"refs/heads/nox-preflight-{uuid4().hex}"
         code, output = run(
             "git", *settings, "-C", checkout, "push", "--dry-run", "--no-verify", "origin", f"HEAD:{branch}",
             git=True, include_stderr=True,

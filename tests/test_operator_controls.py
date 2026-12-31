@@ -3,13 +3,13 @@ import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from personal_agent.adapters.fake import FakeRuntime
-from personal_agent.api import ControlAPI
-from personal_agent.config import Config
-from personal_agent.db import Store
-from personal_agent.models import ControlError
-from personal_agent.retention import delete_voice_receipt
-from personal_agent.voice_clarification import VoiceQuestion
+from nox.adapters.fake import FakeRuntime
+from nox.api import ControlAPI
+from nox.config import Config
+from nox.db import Store
+from nox.models import ControlError
+from nox.retention import delete_voice_receipt
+from nox.voice_clarification import VoiceQuestion
 
 
 REPO = "Owner/Fixture"

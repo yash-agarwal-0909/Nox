@@ -13,12 +13,12 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from personal_agent.adapters.base import RuntimeStatus
-from personal_agent.adapters.fake import FakeRuntime
-from personal_agent.api import ControlAPI, ControlServer, decode_message, request
-from personal_agent.config import Config
-from personal_agent.db import Store
-from personal_agent.models import ControlError, DelegationRequest
+from nox.adapters.base import RuntimeStatus
+from nox.adapters.fake import FakeRuntime
+from nox.api import ControlAPI, ControlServer, decode_message, request
+from nox.config import Config
+from nox.db import Store
+from nox.models import ControlError, DelegationRequest
 
 
 REPO = "Owner/Fixture"
@@ -116,7 +116,7 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(Config.load(file), legacy)
 
     def test_socket_verification_refuses_different_uid(self):
-        with patch("personal_agent.api.peer_uid", return_value=os.geteuid() + 1):
+        with patch("nox.api.peer_uid", return_value=os.geteuid() + 1):
             self.assertFalse(ControlServer.verify_request(None, None, ""))
 
 
@@ -135,7 +135,7 @@ class ProcessTests(unittest.TestCase):
         self.config_path = self.root / "config.toml"
         self.config_path.write_text('state_dir = "state"\n')
         self.config = Config.load(self.config_path)
-        self.service_cmd = [sys.executable, "-m", "personal_agent.main", "--config", str(self.config_path)]
+        self.service_cmd = [sys.executable, "-m", "nox.main", "--config", str(self.config_path)]
 
     def start(self):
         process = subprocess.Popen(self.service_cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -165,7 +165,7 @@ class ProcessTests(unittest.TestCase):
 
     def cli(self, *args):
         return subprocess.run(
-            [sys.executable, "-m", "personal_agent.cli", "--config", str(self.config_path), *args],
+            [sys.executable, "-m", "nox.cli", "--config", str(self.config_path), *args],
             capture_output=True, text=True, check=True, timeout=5,
         )
 

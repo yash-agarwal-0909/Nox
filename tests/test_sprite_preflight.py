@@ -71,7 +71,7 @@ class PreflightTests(unittest.TestCase):
         self.assertIn("git@github.com:owner/fixture.git", clone)
         self.assertIn("--dry-run", push)
         self.assertIn("--no-verify", push)
-        self.assertRegex(push[-1], r"^HEAD:refs/heads/personal-agent-preflight-[0-9a-f]{32}$")
+        self.assertRegex(push[-1], r"^HEAD:refs/heads/nox-preflight-[0-9a-f]{32}$")
 
     def test_auto_reuses_gh_only_when_normal_https_fails_and_keeps_errors_private(self):
         with patch.object(preflight.shutil, "which", return_value="/usr/bin/gh"), \

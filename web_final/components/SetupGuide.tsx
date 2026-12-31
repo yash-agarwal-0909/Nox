@@ -1,7 +1,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import styles from "./setup-guide.module.css";
 
-const project = "https://github.com/YashIIT0909/personal-agent-test";
+const project = "https://github.com/yash-agarwal-0909/personal-agent-test";
 const flyDashboard = "https://fly.io/dashboard";
 const flyConnectors = "https://docs.fly.io/sprites/sprites-2/connectors";
 const telnyxPortal = "https://portal.telnyx.com/";
@@ -12,7 +12,7 @@ const sections = [
   ["accounts", "2. Codex and GitHub"],
   ["discord", "3. Discord bot"],
   ["providers", "4. Telnyx and Deepgram"],
-  ["receiver", "5. HTTPS receiver"],
+  ["receiver", "5. HTTPS callbacks"],
   ["settings", "6. Contact and SIP settings"],
   ["verify", "7. Verify and open NOX"],
   ["first-task", "Your first task"],
@@ -118,12 +118,9 @@ python3 setup-nox.py`}</Command>
           </section>
 
           <section id="setup-receiver">
-            <h3 tabIndex={-1}>5. Public HTTPS receiver</h3>
-            <p>If <code>voice-test.toml</code> already exists, NOX uses its saved callback. On a fresh Sprite, choose whether to let the wizard register the dedicated <code>nox-voice</code> HTTPS service on port 8080 or supply an existing public callback for the receiver on that port.</p>
-            <Note title="Creating a Telnyx application? Get your callback here">
-              Copy the public service URL for <code>nox-voice</code> from the selected Sprite’s service list in Fly and append <code>/telnyx</code>. Paste the full HTTPS address into the <strong>Webhook URL</strong> field when creating your Voice API application in <a href={telnyxPortal}>Mission Control</a>. Keep the application ID for step 6. If you supplied an existing callback, use that exact URL, including its path.
-            </Note>
-            <p>The receiver is the public endpoint for Telnyx events and media. NOX’s control service stays private. The wizard tests the callback in step 7.</p>
+            <h3 tabIndex={-1}>5. Public HTTPS callbacks</h3>
+            <p>The wizard prints the exact callback URLs for your Sprite. Use the <code>/telnyx</code> URL in your Call Control application's <strong>Webhook URL</strong> field. Keep the application ID for step 6.</p>
+            <p>After NOX starts, save the <code>/discord/interactions</code> URL under <strong>General Information → Interactions Endpoint URL</strong> in the Discord Developer Portal. Discord verifies the callback when you save.</p>
             <p className={styles.links}><a href={flyDashboard}>Find your Sprite’s service URL</a><a href="https://docs.fly.io/sprites/concepts/services">Fly service URLs</a></p>
           </section>
 
@@ -131,7 +128,7 @@ python3 setup-nox.py`}</Command>
             <h3 tabIndex={-1}>6. Discord destination, contact policy, and SIP</h3>
             <p>The wizard reuses valid saved settings. For a fresh setup, prepare these values:</p>
             <ul>
-              <li><strong>Discord.</strong> Copy your user ID with Developer Mode. Choose a server channel or DM. For server outreach, provide the channel ID or channel link. For DM verification, the wizard asks before opening an empty conversation.</li>
+              <li><strong>Discord.</strong> Copy your user ID with Developer Mode and the application public key from General Information. Choose a server channel or DM. For server outreach, provide the channel ID or channel link. For DM verification, the wizard asks before opening an empty conversation.</li>
               <li><strong>Contact policy.</strong> Confirm your time zone and the hours when NOX can contact you. The defaults allow three Discord messages and one call per day, with a 15-minute cooldown and reply window.</li>
               <li><strong>SIP.</strong> Provide the full <code>sip:user@host</code> address of your registered SIP client, the Call Control application ID, an approved E.164 caller ID, and the Telnyx webhook signing <strong>public key</strong> from <strong>Keys &amp; Credentials → Public Key</strong>.</li>
             </ul>
@@ -153,24 +150,21 @@ python3 setup-nox.py`}</Command>
 
           <section id="setup-first-task">
             <h3 tabIndex={-1}>Your first task</h3>
-            <Command label="Example prompt in Codex">{`Work on https://github.com/OWNER/REPO/issues/42.
-Show me the files and tests you propose before starting.
-Use my configured Discord channel for questions, and use SIP
-fallback if a delivered question goes unanswered.`}</Command>
-            <p>Approve the proposed issue scope and test command. NOX handles delegation, status, verification, and opening the PR. Local text is the default for clarifications. Ask explicitly for your configured Discord channel or DM and SIP fallback when you want them used.</p>
-            <p>In Discord, reply to the exact NOX message and enter a choice such as <code>confirm 2</code>. If you answer by SIP, review and confirm the proposed choice in Codex. An uncertain or failed Discord delivery leaves the question open for a local answer.</p>
+            <Command label="Example prompt in Codex">{`Use NOX to implement https://github.com/OWNER/REPO/issues/42 and open a PR.`}</Command>
+            <p>Approve the issue scope and test command if Codex asks. NOX uses your saved contact route whenever the worker needs a decision.</p>
+            <p>Reply directly to the Discord question or wait for the SIP fallback. After a call, choose <strong>YES</strong> to accept the interpreted reply or <strong>Other</strong> to type a correction.</p>
           </section>
 
           <section id="setup-troubleshoot">
             <h3 tabIndex={-1}>Troubleshooting</h3>
             <ul>
               <li><strong>Missing or restricted connector.</strong> Follow the wizard’s Fly link, check the account and Sprite grant, and save. A connected connector can still deny individual API routes.</li>
-              <li><strong>Callback check fails.</strong> Confirm the URL and path match the receiver’s public service and that the endpoint routes to port 8080. Keep the control service private.</li>
+              <li><strong>Callback check fails.</strong> Confirm the URL and path match the receiver’s public service and that the endpoint routes to port 8080 for Telnyx or 8081 for Discord. Keep the control service private.</li>
               <li><strong>Codex reopens a read-only conversation.</strong> Start it with <code>codex --no-daemon</code> inside the Sprite.</li>
               <li><strong>Setup was interrupted.</strong> Run <code>python3 setup-nox.py</code> again with the same Sprite. It rechecks existing logins, connectors, and saved settings.</li>
             </ul>
-            <p>For a readiness check inside the Sprite, run <code>~/.local/bin/personal-agent doctor --connectors</code>.</p>
-            <p className={styles.links}><a href={`${project}#install-on-the-sprite`}>Project install instructions</a><a href={`${project}/blob/main/docs/sprites-2.md`}>Sprite operator guide</a><a href="https://learn.chatgpt.com/docs/cli/reference">Codex CLI reference</a></p>
+            <p>For a readiness check inside the Sprite, run <code>~/.local/bin/nox doctor --connectors</code>.</p>
+            <p className={styles.links}><a href={`${project}#install-on-the-sprite`}>Project install instructions</a><a href="https://docs.fly.io/sprites/sprites-2/troubleshooting">Sprite troubleshooting</a><a href="https://learn.chatgpt.com/docs/cli/reference">Codex CLI reference</a></p>
           </section>
         </article>
       </div>

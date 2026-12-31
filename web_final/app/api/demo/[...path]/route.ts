@@ -44,11 +44,11 @@ async function proxy(
   if (!(post ? POST_PATH : GET_PATH).test(path)) {
     return error("The demo endpoint was not found.", 404);
   }
-  const token = process.env.PERSONAL_AGENT_DEMO_TOKEN;
+  const token = process.env.NOX_DEMO_TOKEN;
   if (!token) return error("The live demo connection has not been configured.", 503);
 
   try {
-    const target = new URL(`/api/demo/${path}`, process.env.PERSONAL_AGENT_DEMO_URL ?? "http://127.0.0.1:8767");
+    const target = new URL(`/api/demo/${path}`, process.env.NOX_DEMO_URL ?? "http://127.0.0.1:8767");
     const headers = new Headers({ Authorization: `Bearer ${token}` });
     let body: ArrayBuffer | undefined;
     if (post) {

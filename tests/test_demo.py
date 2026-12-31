@@ -3,11 +3,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from personal_agent.demo import DemoAgent, DemoRuns, WebError, receipt
-from personal_agent.demo_providers import Deepgram, publish_proposal
-from personal_agent.git import Git
-from personal_agent.github import Issue, Repository
-from personal_agent.models import ControlError
+from nox.demo import DemoAgent, DemoRuns, WebError, receipt
+from nox.demo_providers import Deepgram, publish_proposal
+from nox.git import Git
+from nox.github import Issue, Repository
+from nox.models import ControlError
 
 
 REPOSITORY = Repository("Owner/Fixture", "main")
@@ -70,11 +70,11 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(self.runtime.generate.call_args.args[0], REQUEST["proposal_task"])
         self.assertEqual(self.runtime.generate.call_args.args[1]["spoken_reply"], second["transcript"])
 
-        with patch("personal_agent.demo.publish_proposal", side_effect=[
+        with patch("nox.demo.publish_proposal", side_effect=[
             ControlError("demo_github", "Temporary publication failure"),
             f"https://github.com/{REPOSITORY.name}/pull/2",
         ]) as publish:
-            with self.assertLogs("personal_agent.demo", level="WARNING"):
+            with self.assertLogs("nox.demo", level="WARNING"):
                 self.agent.step(self.runs.next())
             self.assertIsNone(self.runs.next())
             self.assertTrue(receipt(self.runs.read(identifier))["can_retry"])
@@ -105,12 +105,12 @@ class DemoTests(unittest.TestCase):
         git.run(source, "init", "--initial-branch=main")
         (source / "application.py").write_text("timeout = 30\n")
         git.run(source, "add", "--", "application.py")
-        git.run(source, "commit", "--no-gpg-sign", "--author=Personal Agent <personal-agent@users.noreply.github.com>",
+        git.run(source, "commit", "--no-gpg-sign", "--author=NOX <nox@users.noreply.github.com>",
                 "-m", "Initial project")
         git.run(source, "push", str(origin), "main")
         base = git.text(source, "rev-parse", "HEAD")
         identifier = "c" * 32
-        branch = f"personal-agent/demo-{identifier}"
+        branch = f"nox/demo-{identifier}"
         url = f"https://github.com/{REPOSITORY.name}/pull/4"
         upstream = Mock()
         upstream.find_pull_request.side_effect = [None, url]

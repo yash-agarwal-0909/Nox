@@ -52,9 +52,9 @@ def main():
         return
 
     environment = os.environ.copy()
-    environment["PERSONAL_AGENT_DEMO_TOKEN"] = private_value("token")
+    environment["NOX_DEMO_TOKEN"] = private_value("token")
     if args.action == "web":
-        environment["PERSONAL_AGENT_DEMO_URL"] = "http://127.0.0.1:8767"
+        environment["NOX_DEMO_URL"] = "http://127.0.0.1:8767"
         node = shutil.which("node")
         if not node:
             raise SystemExit("Node.js is required to start the NOX website.")
@@ -65,7 +65,7 @@ def main():
     if not args.repo:
         parser.error("The demo service requires --repo OWNER/REPO.")
     environment["PYTHONPATH"] = str(ROOT / "src")
-    argv = [sys.executable, "-B", "-m", "personal_agent.demo", "--config", str(STATE / "demo.toml"),
+    argv = [sys.executable, "-B", "-m", "nox.demo", "--config", str(STATE / "demo.toml"),
             "--repo", args.repo, "--state", str(STATE / "runs")]
     if args.issue is not None:
         argv.extend(("--issue", str(args.issue)))

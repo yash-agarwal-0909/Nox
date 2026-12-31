@@ -6,10 +6,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from personal_agent.adapters.claude import ClaudeRuntime
-from personal_agent.adapters.codex import RuntimeFailure
-from personal_agent.db import Store
-from personal_agent.models import ControlError
+from nox.adapters.claude import ClaudeRuntime
+from nox.adapters.codex import RuntimeFailure
+from nox.db import Store
+from nox.models import ControlError
 
 
 SESSION = "2445b79e-4b74-4e77-972c-d0959d5808f1"

@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from personal_agent.models import ControlError
-from personal_agent.telnyx_webhook import MAX_WEBHOOK_BYTES, TelnyxWebhook
+from nox.models import ControlError
+from nox.telnyx_webhook import MAX_WEBHOOK_BYTES, TelnyxWebhook
 
 
 @unittest.skipUnless(shutil.which("openssl") and hasattr(os, "memfd_create"), "requires Linux and OpenSSL")

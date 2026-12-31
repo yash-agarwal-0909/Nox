@@ -72,7 +72,7 @@ def main() -> int:
         try:
             if policy is None:
                 return subprocess.run(command, check=False).returncode
-            with NamedTemporaryFile(mode="w", prefix="personal-agent-egress-", suffix=".json") as file:
+            with NamedTemporaryFile(mode="w", prefix="nox-egress-", suffix=".json") as file:
                 file.write(policy)
                 file.flush()
                 return subprocess.run([*command[:-1], file.name], check=False).returncode

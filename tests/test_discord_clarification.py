@@ -6,13 +6,13 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from personal_agent.adapters.fake import FakeRuntime
-from personal_agent.api import ControlAPI
-from personal_agent.config import Config, ConfigError
-from personal_agent.db import Store
-from personal_agent.discord_clarification import Discord, discord_command
-from personal_agent.commands import CommandResult
-from personal_agent.models import ControlError, DelegationRequest, ProviderRateLimit
+from nox.adapters.fake import FakeRuntime
+from nox.api import ControlAPI
+from nox.config import Config, ConfigError
+from nox.db import Store
+from nox.discord_clarification import Discord, discord_command
+from nox.commands import CommandResult
+from nox.models import ControlError, DelegationRequest, ProviderRateLimit
 
 
 RECIPIENT = "100000000000000001"
@@ -42,7 +42,7 @@ class DiscordClarificationTests(unittest.TestCase):
             self.store.expose_question(self.store.latest_question(job)["id"], "Which style?")
         self.identifier = self.store.latest_question(self.job)["id"]
         self.api = ControlAPI(self.config, self.store, FakeRuntime())
-        patcher = patch("personal_agent.discord_clarification.request", side_effect=lambda _, payload: self.api.dispatch(payload))
+        patcher = patch("nox.discord_clarification.request", side_effect=lambda _, payload: self.api.dispatch(payload))
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -117,9 +117,9 @@ class DiscordClarificationTests(unittest.TestCase):
             response.__enter__.return_value = response
             responses.append(response)
         connection.getresponse.side_effect = responses
-        with patch("personal_agent.discord_clarification.run_command", return_value=discovered) as find, \
-             patch("personal_agent.discord_clarification.http.client.HTTPConnection", return_value=connection) as http, \
-             patch("personal_agent.discord_clarification.http.client.HTTPSConnection") as direct:
+        with patch("nox.discord_clarification.run_command", return_value=discovered) as find, \
+             patch("nox.discord_clarification.http.client.HTTPConnection", return_value=connection) as http, \
+             patch("nox.discord_clarification.http.client.HTTPSConnection") as direct:
             self.assertEqual(self.run_discord(sending=True)["status"], "sent")
             self.assertEqual(self.run_discord(), {"status": "confirmed", "choice": "detailed"})
         self.assertEqual(find.call_count, 2)
@@ -139,8 +139,8 @@ class DiscordClarificationTests(unittest.TestCase):
         self.settings.write_text(f'recipient_id = "{RECIPIENT}"\nconnector = "discord-bot"\napi_path = ""\n')
         gateway = "http://sprite.internal/v1/gateway/custom_api/fixture"
         discovered = CommandResult(0, json.dumps({"match": "connected", "connector": {"gateway_base_url": gateway}}).encode())
-        with patch("personal_agent.discord_clarification.run_command", return_value=discovered) as find, \
-             patch("personal_agent.discord_clarification.http.client.HTTPConnection") as http:
+        with patch("nox.discord_clarification.run_command", return_value=discovered) as find, \
+             patch("nox.discord_clarification.http.client.HTTPConnection") as http:
             response = http.return_value.getresponse.return_value.__enter__.return_value
             response.status = 429
             response.getheader.return_value = "12.5"
@@ -159,10 +159,10 @@ class DiscordClarificationTests(unittest.TestCase):
              "invalid_discord_gateway"),
         ):
             with self.subTest(code=code), \
-                 patch("personal_agent.discord_clarification.run_command",
+                 patch("nox.discord_clarification.run_command",
                        return_value=CommandResult(0, json.dumps(discovery).encode())), \
-                 patch("personal_agent.discord_clarification.http.client.HTTPConnection") as internal, \
-                 patch("personal_agent.discord_clarification.http.client.HTTPSConnection") as direct:
+                 patch("nox.discord_clarification.http.client.HTTPConnection") as internal, \
+                 patch("nox.discord_clarification.http.client.HTTPSConnection") as direct:
                 with self.assertRaises(ControlError) as caught:
                     Discord.load(self.settings).open_dm()
                 self.assertEqual(caught.exception.code, code)
