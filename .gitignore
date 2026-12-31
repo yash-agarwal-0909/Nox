@@ -5,7 +5,6 @@ __pycache__/
 *.sqlite3*
 /build/
 /dist/
-/web/node_modules/
 *.egg-info/
-/.impeccable/hook.cache.json
-/.impeccable/review/
+/.impeccable/
+/.playwright-mcp/

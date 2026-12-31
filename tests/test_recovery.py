@@ -7,13 +7,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from personal_agent.adapters.fake import FakeRuntime
-from personal_agent.api import ControlAPI
-from personal_agent.config import Config
-from personal_agent.db import Store
-from personal_agent.models import ControlError
-from personal_agent.supervisor import Supervisor
-from personal_agent.worker import worker_lock
+from nox.adapters.fake import FakeRuntime
+from nox.api import ControlAPI
+from nox.config import Config
+from nox.db import Store
+from nox.models import ControlError
+from nox.supervisor import Supervisor
+from nox.worker import worker_lock
 
 
 REPO = "Owner/Fixture"
@@ -43,7 +43,7 @@ class RecoveryTests(unittest.TestCase):
     def supervise(self, callback):
         runtime = Mock()
         supervisor = Supervisor(self.config, Store(self.store.path), runtime)
-        with patch("personal_agent.supervisor.Backlog") as backlog, patch("personal_agent.supervisor.GitHub.discover"):
+        with patch("nox.supervisor.Backlog") as backlog, patch("nox.supervisor.GitHub.discover"):
             backlog.return_value.run.side_effect = callback
             self.assertFalse(supervisor.process_pending())
         return backlog.return_value.run
@@ -90,7 +90,7 @@ class RecoveryTests(unittest.TestCase):
             return {"failures": {}}
 
         replay = Supervisor(self.config, Store(self.store.path), Mock())
-        with patch("personal_agent.supervisor.Backlog") as backlog, patch("personal_agent.supervisor.GitHub.discover"):
+        with patch("nox.supervisor.Backlog") as backlog, patch("nox.supervisor.GitHub.discover"):
             backlog.return_value.run.side_effect = continue_work
             replay.process_pending()
             replay.process_pending()
@@ -121,8 +121,8 @@ class RecoveryTests(unittest.TestCase):
         )
         parent = (
             "import sys; from pathlib import Path; "
-            "from personal_agent.commands import run_command; "
-            "from personal_agent.config import Config; from personal_agent.worker import worker_lock; "
+            "from nox.commands import run_command; "
+            "from nox.config import Config; from nox.worker import worker_lock; "
             "state=Path(sys.argv[1]); "
             "exec(\"with worker_lock(Config(state)): run_command([sys.executable, '-c', sys.argv[2]], cwd=state)\")"
         )

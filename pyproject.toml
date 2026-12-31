@@ -3,7 +3,7 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "personal-agent"
+name = "nox"
 version = "0.1.0"
 description = "Private engineering backlog supervisor for a Fly.io Sprite"
 readme = "README.md"
@@ -14,10 +14,10 @@ dependencies = []
 voice-test = ["aiohttp>=3.13.3,<4"]
 
 [project.scripts]
-personal-agent = "personal_agent.cli:main"
-personal-agent-service = "personal_agent.main:main"
-personal-agent-worker = "personal_agent.worker:main"
-personal-agent-backlog = "personal_agent.backlog:main"
+nox = "nox.cli:main"
+nox-service = "nox.main:main"
+nox-worker = "nox.worker:main"
+nox-backlog = "nox.backlog:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

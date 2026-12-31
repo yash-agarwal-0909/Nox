@@ -1,0 +1,61 @@
+<section class="frame hero" aria-labelledby="headline">
+  <div class="hero-copy">
+    <h1 id="headline">When your coding agent needs you, it calls you.</h1>
+    <p>Delegate your backlog, step away, and let NOX handle the rest.</p>
+    <div class="controls"><a class="button button-primary" href="/demo">Try Demo</a><a class="button button-secondary" href="#how">How It Works</a></div>
+  </div>
+
+  <figure class="call-demo" id="call-demo" data-step="0">
+    <div class="call-stage">
+      <div class="phone">
+        <div class="phone-sensor" aria-hidden="true"></div>
+        <p class="call-state" id="call-state">Incoming call</p>
+        <div class="caller-mark" aria-hidden="true"><img src="/assets/mark.svg" alt="" width="38" height="38"></div>
+        <p class="caller-name">NOX</p>
+        <p class="caller-detail" id="caller-detail">SIP voice call</p>
+        <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <p class="call-line" id="call-line" hidden></p>
+        <button type="button" class="answer" id="call-next" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h4l2 5-2 2a14 14 0 0 0 5 5l2-2 5 2v4h-2C10 20 4 14 4 6z" stroke-linejoin="round"/></svg>
+          <span>Answer call</span>
+        </button>
+      </div>
+      <div class="worker-strip">
+        <span class="worker-mark" aria-hidden="true">&gt;_</span>
+        <div><strong>Notifications worker</strong><span id="worker-status">Waiting for your decision</span></div>
+      </div>
+    </div>
+    <figcaption>Illustrated workflow <span aria-hidden="true">/</span> No live call</figcaption>
+    <p class="sr-only" role="status" id="call-announcement"></p>
+    <noscript><p>The agent asks whether to use email or in-app notifications. You say to keep them in the app, confirm the proposed choice, and the same worker continues.</p></noscript>
+  </figure>
+</section>
+
+<section class="frame handoff" id="how" aria-labelledby="handoff-title">
+  <div>
+    <h2 id="handoff-title">A decision shouldn’t bring you back to your desk.</h2>
+    <p>Hand off GitHub issues from your Codex CLI. NOX schedules the work on a Fly.io Sprite and brings you in when a worker needs a decision.</p>
+    <ol class="workflow">
+      <li><strong>Delegate in Codex.</strong><span>Approve the issues, file scope, tests, and how the manager may reach you.</span></li>
+      <li><strong>Answer from wherever you are.</strong><span>With outreach enabled, the manager asks through Discord. If you’ve opted into SIP fallback, it can call after a delivered message goes unanswered and the reply window expires.</span></li>
+      <li><strong>Confirm and keep going.</strong><span>Your confirmed choice returns to the original worker. The manager tracks tests and pull requests as work finishes.</span></li>
+    </ol>
+  </div>
+  <figure class="discord-demo">
+    <div class="discord-head"><span aria-hidden="true">#</span> engineering</div>
+    <div class="discord-thread">
+      <p><strong>NOX</strong><span>Should notifications go to email or stay in the app?</span><small>1. Email &nbsp; 2. In-app</small></p>
+      <p class="discord-reply"><small>Replying to NOX</small><strong>Developer</strong><span>confirm 2</span></p>
+      <p class="discord-result"><strong>Worker resumed</strong><span>Decision applied · In-app notifications</span></p>
+    </div>
+    <figcaption>Illustrated Discord exchange</figcaption>
+  </figure>
+</section>
+
+<section class="integration-band">
+  <div class="frame integration-inner">
+    <div><h2>Runs on Fly.io Sprites.</h2><p>Codex for coding, GitHub for issues and PRs, Discord for replies, Telnyx for SIP calls, and Deepgram for speech.</p></div>
+    <a class="button button-primary" href="/setup">Set Up Your Agent</a>
+  </div>
+</section>
+<script src="/assets/call.js" defer></script>

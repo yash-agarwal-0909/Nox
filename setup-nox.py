@@ -18,10 +18,12 @@ from urllib.parse import urlsplit
 
 # --package replaces this value in the downloadable copy.
 RELEASE = ""
-FILES = ("install.sh", "uninstall.sh", "setup-nox.py", "instructions", "skills", "src/personal_agent")
+FILES = ("install.sh", "uninstall.sh", "setup-nox.py", "instructions", "skills", "src/nox")
 FLY_DOCS = "https://fly.io/docs/flyctl/install/"
 CONNECTORS = "https://docs.fly.io/sprites/sprites-2/connectors"
 CODEX_AUTH = "https://learn.chatgpt.com/docs/auth"
+DISCORD_INTERACTIONS = "https://docs.discord.com/developers/interactions/receiving-and-responding"
+TELNYX_CALL_CONTROL = "https://developers.telnyx.com/docs/voice/programmable-voice/voice-api-fundamentals"
 DISCORD_PORTAL = "https://discord.com/developers/applications"
 TELNYX_PORTAL = "https://portal.telnyx.com/"
 DEEPGRAM_PORTAL = "https://console.deepgram.com/"
@@ -90,7 +92,9 @@ def bundle(source):
             return item
         if item.isfile() and (
             item.name in FILES
-            or ("__pycache__" not in path.parts and path.parts[0] == "src" and path.suffix == ".py")
+            or (path.parts[0] == "src" and path.suffix == ".py" and "__pycache__" not in path.parts
+                and path.stem not in {"demo", "demo_providers", "web"}
+                and not path.stem.endswith("_smoke"))
             or (path.parts[0] == "instructions" and path.name == "codex-global.md")
             or (path.parts[0] == "skills" and path.name == "SKILL.md")
         ):
@@ -157,9 +161,7 @@ def choose_target(fly):
     return org, name
 
 
-def configure_receiver_url(fly, org, sprite):
-    name = "nox-voice"
-
+def configure_receiver_url(fly, org, sprite, *, name, port, path):
     def services():
         response = read_json(fly, "sprites", "services", "list", "-o", org, sprite, "--json")
         items = response.get("services") if isinstance(response, dict) else None
@@ -168,26 +170,46 @@ def configure_receiver_url(fly, org, sprite):
         return items
 
     items = services()
-    voice = items.get(name)
-    if voice is None:
-        if any(isinstance(item.get("endpoint"), dict) and item["endpoint"].get("port") == 8080
-               for item in items.values()):
-            raise SetupError("Port 8080 already belongs to a Sprite endpoint. Supply its approved HTTPS callback.")
-        approve("Register and publish the dedicated NOX HTTPS voice receiver on port 8080?")
+    receiver = items.get(name)
+    if receiver is None:
+        if any((item.get("endpoint") or {}).get("port") == port for item in items.values()):
+            raise SetupError(f"Port {port} already belongs to another Sprite endpoint.")
+        approve(f"Register and publish the dedicated {name} HTTPS service on port {port}?")
         run(fly, "sprites", "services", "register", "-o", org, "-s", sprite, name,
-            "--port", "8080", "--protocol", "http")
+            "--port", str(port), "--protocol", "http")
     else:
-        endpoint = voice.get("endpoint") or {}
-        if endpoint.get("port") != 8080 or endpoint.get("protocol") != "http" or voice.get("process"):
-            raise SetupError("The nox-voice service already has a different definition.")
-        approve("Ensure the dedicated NOX voice receiver is public?")
-    run(fly, "sprites", "config", "update", "-o", org, sprite, "--public-service", name)
-    voice = services().get(name, {})
-    url = voice.get("public_url")
+        endpoint = receiver.get("endpoint") or {}
+        if endpoint.get("port") != port or endpoint.get("protocol") != "http" or receiver.get("process"):
+            raise SetupError(f"The {name} service already has a different definition.")
+        if receiver.get("exposure") != "public":
+            approve(f"Make only the {name} endpoint on port {port} public?")
+    if receiver is None or receiver.get("exposure") != "public":
+        run(fly, "sprites", "config", "update", "-o", org, sprite, "--public-service", name)
+    url = services().get(name, {}).get("public_url")
     hostname = urlsplit(url).hostname if isinstance(url, str) else None
     if not hostname or not url.startswith("https://") or not hostname.endswith(".sprites.app"):
-        raise SetupError("Fly did not return the receiver URL. Copy the service URL from the Fly dashboard.")
-    return url.rstrip("/") + "/telnyx"
+        raise SetupError(f"Fly did not return the public HTTPS URL for {name}.")
+    return url.rstrip("/") + path
+
+
+def verify_discord_receiver(url):
+    import time
+
+    endpoint = urlsplit(url)
+    for attempt in range(10):
+        connection = http.client.HTTPSConnection(endpoint.netloc, timeout=5)
+        try:
+            connection.request("POST", endpoint.path, b"{}", {"Content-Type": "application/json"})
+            response = connection.getresponse()
+            if response.status == 401 and response.getheader("X-NOX-Discord-Callback") == "1":
+                return
+        except (OSError, http.client.HTTPException):
+            pass
+        finally:
+            connection.close()
+        if attempt < 9:
+            time.sleep(1)
+    raise SetupError("The Discord URL did not reach the NOX signature check. Check the Sprite endpoint and rerun setup.")
 
 
 def local_setup():
@@ -221,23 +243,33 @@ def local_setup():
         # Codex's standard browser login can need a forwarded localhost callback.
         run(*remote[:-1], *command, "--sprite-auth", f"https://fly.io/dashboard/{org}/sprites")
 
-        heading(5, "Public HTTPS receiver")
+        heading(5, "Public HTTPS callbacks")
         saved = run(*remote, "--no-stdin", "--dir", staging, "--", "python3", "-B", "setup-nox.py",
-                    "--has-voice-config", check=False, capture=True)
+                    "--saved-voice-url", check=False, capture=True)
         if saved.returncode == 0:
-            print("    Existing voice settings found. The wizard will use their saved callback.")
-            callback = None
+            callback = saved.stdout.decode().strip()
         elif saved.returncode == 1:
             choice = menu("How should Telnyx reach the voice receiver?", [
                 "Create or reuse NOX's dedicated public HTTPS service",
                 "Use an existing public HTTPS callback for the receiver on port 8080",
             ])
-            callback = (configure_receiver_url(fly, org, sprite) if choice == 0 else
+            callback = (configure_receiver_url(fly, org, sprite, name="nox-voice", port=8080, path="/telnyx")
+                        if choice == 0 else
                         ask("Public HTTPS callback URL", valid=lambda value: value.startswith("https://")))
         else:
             raise SetupError("Could not inspect existing voice settings on the Sprite.")
-        callback_args = ["--callback-url", callback] if callback is not None else []
-        run(*remote, *command, "--sprite-config", *callback_args)
+        discord_url = configure_receiver_url(fly, org, sprite, name="nox-discord", port=8081,
+                                             path="/discord/interactions")
+        print(f"    Telnyx Webhook URL: {callback}")
+        print(f"    Discord Interactions Endpoint URL: {discord_url}")
+        run(*remote, *command, "--sprite-config", "--callback-url", callback)
+        verify_discord_receiver(discord_url)
+        print(f"\n    Telnyx Mission Control → Voice API → your application → Webhook URL (POST):\n    {callback}")
+        print(f"    {TELNYX_PORTAL}\n    {TELNYX_CALL_CONTROL}")
+        print(f"\n    Discord Developer Portal → your app → General Information → Interactions Endpoint URL:\n    {discord_url}")
+        print(f"    {DISCORD_PORTAL}\n    {DISCORD_INTERACTIONS}")
+        print("    Save the Discord URL. Discord verifies the signed callback when you save.")
+        approve("Have you saved the URLs in the provider portals?")
     finally:
         run(*remote, "--no-stdin", "--", "rm", "-rf", "--", staging, check=False, capture=True)
     if menu("Setup verified. What next?", [
@@ -248,7 +280,7 @@ def local_setup():
 
 
 def connector_status(name, dashboard, providers=None):
-    from personal_agent.sprite_connectors import gateway_prefix
+    from nox.sprite_connectors import gateway_prefix
 
     while True:
         result = run("sprite-env", "connectors", "find", name, capture=True, check=False)
@@ -325,8 +357,9 @@ def sprite_auth(dashboard):
                 run("npm", "install", "-g", "@openai/codex")
             if not shutil.which(name):
                 raise SetupError(f"Install {name} on the selected Sprite using {link}, then rerun setup.")
-    from personal_agent.adapters.codex import CodexRuntime
-    from personal_agent.github import GitHub
+    from nox.adapters.codex import CodexRuntime
+    from nox.github import GitHub
+    from nox.installer import Layout, legacy_layout
 
     if not CodexRuntime().check_available().available:
         print(f"    Sign in with your ChatGPT account. Device login may need to be enabled.\n    {CODEX_AUTH}")
@@ -343,7 +376,11 @@ def sprite_auth(dashboard):
         run("gh", "auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--web")
     connector_status("github", dashboard)
     GitHub.discover()
-    run("bash", "install.sh", "--register")
+    install_args = ["--register"]
+    if legacy_layout(Layout.current()).manifest.is_file():
+        approve("Upgrade the previous installation to NOX, keeping its settings, jobs, and worktrees?")
+        install_args.append("--migrate")
+    run("bash", "install.sh", *install_args)
 
     heading(3, "Discord bot and Fly connector")
     print(f"    Create or reuse your Discord bot. Use its Installation link to invite it.\n    {DISCORD_PORTAL}")
@@ -366,19 +403,19 @@ def sprite_auth(dashboard):
 
 def sprite_config(callback):
     sys.path.insert(0, str(Path.cwd() / "src"))
-    from personal_agent.config import Config
-    from personal_agent.contact_policy import ContactPolicy, SIP_ADDRESS, SNOWFLAKE
-    from personal_agent.discord_clarification import Discord
-    from personal_agent.installer import Layout, existing_manifest, sprite_service, write_file
-    from personal_agent.models import ControlError
-    from personal_agent.sprite_connectors import DISCORD_PROVIDERS
-    from personal_agent.worker import worker_lock
+    from nox.config import Config
+    from nox.contact_policy import ContactPolicy, SIP_ADDRESS, SNOWFLAKE
+    from nox.discord_clarification import Discord
+    from nox.installer import Layout, existing_manifest, sprite_service, write_file
+    from nox.models import ControlError
+    from nox.sprite_connectors import DISCORD_PROVIDERS
+    from nox.worker import worker_lock
     import tomllib
 
     heading(6, "Discord destination, contact policy and SIP settings")
     layout = Layout.current()
     config = Config.load(layout.config)
-    voice_file = layout.config.with_name("voice-test.toml")
+    voice_file = layout.config.with_name("voice.toml")
     discord_file = layout.config.with_name("discord.toml")
     python = str(layout.data / ".venv/bin/python")
     if run(python, "-c", "import aiohttp", capture=True, check=False).returncode:
@@ -388,7 +425,8 @@ def sprite_config(callback):
         raise SetupError("Install OpenSSL on the Sprite for signed webhook verification.")
     original_config = layout.config.read_bytes()
     contact = tomllib.loads(original_config.decode()).get("contact")
-    discord_bytes = None
+    original_discord = None
+    discord_fields = {}
     voice_bytes = None
 
     def toml_fields(fields):
@@ -406,6 +444,7 @@ def sprite_config(callback):
 
     if discord_file.exists():
         discord = Discord.load(discord_file, default_recipient=user)
+        original_discord = discord_file.read_bytes()
         if discord.recipient != user:
             raise SetupError("The existing Discord user and contact policy differ. Review them before continuing.")
         if discord.token is None:
@@ -425,13 +464,24 @@ def sprite_config(callback):
                 "https://discord.com/api/v10  ·  the connector already includes the API prefix",
             ])
             api_path = "" if base else "/api/v10"
-            discord_bytes = toml_fields({"connector": connector, "api_path": api_path})
+            discord_fields.update(connector=connector, api_path=api_path)
+        discord_fields["recipient_id"] = user
         discord = Discord(user, connector=connector, api_path=api_path)
 
     try:
-        discord.call("GET", "/users/@me")
+        bot = discord.call("GET", "/users/@me")
     except ControlError:
         raise SetupError("Discord bot identity could not be verified through the selected transport.") from None
+
+    if not discord.application_public_key:
+        print(f"    Copy the Public Key from General Information for the Discord application behind this bot.\n    {DISCORD_PORTAL}")
+        if isinstance(bot, dict) and isinstance(bot.get("id"), str) and SNOWFLAKE.fullmatch(bot["id"]):
+            print(f"    https://discord.com/developers/applications/{bot['id']}/information")
+        discord_fields["application_public_key"] = ask(
+            "Discord application public key", valid=re.compile(r"[0-9a-fA-F]{64}").fullmatch)
+    discord_bytes = None
+    if discord_fields:
+        discord_bytes = ((original_discord.rstrip() + b"\n") if original_discord else b"") + toml_fields(discord_fields)
 
     existing_contact = config.contact is not None
     if not existing_contact:
@@ -499,7 +549,7 @@ def sprite_config(callback):
                                         valid=lambda value: bool(re.fullmatch(r"[A-Za-z0-9+/]{43}=", value))),
             }
             voice_bytes = toml_fields(settings)
-            selected_voice = staging / "voice-test.toml"
+            selected_voice = staging / "voice.toml"
             write_file(selected_voice, voice_bytes)
         if contact.get("sip_destination") and contact["sip_destination"] != destination:
             raise SetupError("The saved contact policy and voice destination differ. Review them before continuing.")
@@ -526,11 +576,13 @@ def sprite_config(callback):
             with worker_lock(config):
                 if layout.config.read_bytes() != original_config:
                     raise SetupError("The agent profile changed during setup. Rerun the wizard to use the latest settings.")
-                run(*env_command, "-m", "personal_agent.voice_call_smoke", "--config", str(selected_voice),
+                run(*env_command, "-m", "nox.voice_receiver", "--config", str(selected_voice),
                     "--state", str(staging / "state"))
                 if voice_bytes is not None:
                     write_file(voice_file, voice_bytes)
                 if discord_bytes is not None:
+                    if (discord_file.read_bytes() if discord_file.exists() else None) != original_discord:
+                        raise SetupError("Discord settings changed during setup. Rerun the wizard.")
                     write_file(discord_file, discord_bytes)
                 if profile != original_config:
                     write_file(layout.config, profile)
@@ -540,14 +592,14 @@ def sprite_config(callback):
         sprite_service("restart", service)
         import time
         for _ in range(20):
-            result = run(str(layout.binary("personal-agent")), "doctor", "--connectors", capture=True, check=False)
+            result = run(str(layout.binary("nox")), "doctor", "--connectors", capture=True, check=False)
             if result.returncode == 0:
                 break
             time.sleep(1)
         else:
-            raise SetupError("The NOX service did not become ready after restart. Run personal-agent doctor --connectors.")
+            raise SetupError("The NOX service did not become ready after restart. Run nox doctor --connectors.")
         print("    NOX is ready. Give Codex a GitHub issue link and approve the work scope.")
-        print("    To use SIP fallback, explicitly ask for Discord outreach followed by a call if unanswered.")
+        print("    New delegations use your saved Discord route and call if SIP is configured and the reply window expires.")
 
 
 def main():
@@ -556,7 +608,7 @@ def main():
     actions.add_argument("--package", type=Path, metavar="FILE", help="Build a self-contained public installer from this checkout")
     actions.add_argument("--sprite-auth", help=argparse.SUPPRESS)
     actions.add_argument("--sprite-config", action="store_true", help=argparse.SUPPRESS)
-    actions.add_argument("--has-voice-config", action="store_true", help=argparse.SUPPRESS)
+    actions.add_argument("--saved-voice-url", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--callback-url", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.callback_url is not None and not args.sprite_config:
@@ -568,10 +620,14 @@ def main():
             sprite_auth(args.sprite_auth)
         elif args.sprite_config:
             sprite_config(args.callback_url)
-        elif args.has_voice_config:
+        elif args.saved_voice_url:
+            import tomllib
             sys.path.insert(0, str(Path.cwd() / "src"))
-            from personal_agent.config import default_config_path
-            return 0 if default_config_path().with_name("voice-test.toml").exists() else 1
+            from nox.config import default_config_path
+            path = default_config_path().with_name("voice.toml")
+            if not path.exists():
+                return 1
+            print(tomllib.loads(path.read_text())["webhook_url"])
         else:
             local_setup()
     except (EOFError, KeyboardInterrupt):

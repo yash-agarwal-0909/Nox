@@ -12,14 +12,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from personal_agent import checkpoints
-from personal_agent.cli import main
-from personal_agent.commands import CommandResult
-from personal_agent.config import Config
-from personal_agent.models import ControlError
-from personal_agent.sprite_automation import NAME, Recheck
-from personal_agent.sprite_connectors import gateway_prefix
-from personal_agent.worker import worker_lock
+from nox import checkpoints
+from nox.cli import main
+from nox.commands import CommandResult
+from nox.config import Config
+from nox.models import ControlError
+from nox.sprite_automation import NAME, Recheck
+from nox.sprite_connectors import gateway_prefix
+from nox.worker import worker_lock
 
 
 def listed(*items):
@@ -28,7 +28,7 @@ def listed(*items):
 
 class AutomationTests(unittest.TestCase):
     def setUp(self):
-        self.paths = ["/home/sprite/bin/personal-agent", "/home/sprite/profile/config.toml"]
+        self.paths = ["/home/sprite/bin/nox", "/home/sprite/profile/config.toml"]
         self.recheck = Recheck("example-org", "example-sprite", "Asia/Kolkata", "*/15 * * * *",
                                *(Path(path) for path in self.paths))
         self.item = {
@@ -37,7 +37,7 @@ class AutomationTests(unittest.TestCase):
             "action": {"type": "exec", "argv": self.recheck.argv, "after": "none", "timeout": 60},
         }
 
-    @patch("personal_agent.sprite_automation.run_command")
+    @patch("nox.sprite_automation.run_command")
     def test_provisions_once_and_leaves_work_to_normal_idle_policy(self, fly):
         fly.side_effect = [listed(), CommandResult(0, b""), listed(self.item), listed(self.item)]
         self.assertTrue(self.recheck.provision(paused=False)["ready"])
@@ -49,7 +49,7 @@ class AutomationTests(unittest.TestCase):
                          self.paths[0], "--config", self.paths[1], "wake", "--wait"])
         self.assertEqual([call.args[0][3] for call in fly.call_args_list], ["list", "create", "list", "list"])
 
-    @patch("personal_agent.sprite_automation.run_command")
+    @patch("nox.sprite_automation.run_command")
     def test_full_sprite_and_drift_never_issue_a_write(self, fly):
         wrong_schedule = {**self.item, "when": {**self.item["when"], "timezone": "UTC"}}
         wrong_action = {**self.item, "action": {**self.item["action"], "after": "sleep"}}
@@ -66,7 +66,7 @@ class AutomationTests(unittest.TestCase):
                 self.assertEqual(failure.exception.code, error)
                 fly.assert_called_once_with(self.recheck.fly("list"))
 
-    @patch("personal_agent.sprite_automation.run_command")
+    @patch("nox.sprite_automation.run_command")
     def test_doctor_is_read_only_and_reports_paused_state_without_local_config(self, fly):
         fly.return_value = listed({**self.item, "enabled": False, "last_exit_code": 0})
         with contextlib.redirect_stdout(io.StringIO()) as output:
@@ -82,14 +82,14 @@ class AutomationTests(unittest.TestCase):
 
 
 class CheckpointTests(unittest.TestCase):
-    @patch("personal_agent.checkpoints.subprocess.run")
+    @patch("nox.checkpoints.subprocess.run")
     def test_creation_needs_terminal_and_idle_worker(self, sprite_env):
         with tempfile.TemporaryDirectory() as folder:
             config = Config(Path(folder))
-            with patch("personal_agent.checkpoints.os.isatty", return_value=False):
+            with patch("nox.checkpoints.os.isatty", return_value=False):
                 with self.assertRaisesRegex(ControlError, "direct interactive Sprite SSH shell"):
                     checkpoints.create_checkpoint(config, "before upgrade")
-            with patch("personal_agent.checkpoints.os.isatty", return_value=True):
+            with patch("nox.checkpoints.os.isatty", return_value=True):
                 with worker_lock(config), self.assertRaisesRegex(ControlError, "Another worker is active"):
                     checkpoints.create_checkpoint(config, "before upgrade")
                 checkpoints.create_checkpoint(config, "before upgrade")
@@ -113,7 +113,7 @@ class CheckpointTests(unittest.TestCase):
                 with self.assertRaisesRegex(ControlError, "not mounted read-only"):
                     checkpoints.inspect_checkpoints(args)
                 with patch.object(checkpoints.os, "statvfs", return_value=SimpleNamespace(f_flag=os.ST_RDONLY)), \
-                     patch("personal_agent.checkpoints.subprocess.run", return_value=SimpleNamespace(returncode=1)) as diff:
+                     patch("nox.checkpoints.subprocess.run", return_value=SimpleNamespace(returncode=1)) as diff:
                     self.assertEqual(checkpoints.inspect_checkpoints(args), 1)
                     diff.assert_called_once_with(["diff", "-u", "--", str(saved), str(live)], check=False)
                     saved.unlink()

@@ -10,16 +10,17 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
-from personal_agent.adapters.fake import FakeRuntime
-from personal_agent.api import ControlAPI
-from personal_agent.config import Config, ConfigError
-from personal_agent.contact_policy import ContactPolicy
-from personal_agent.db import Store
-from personal_agent.discord_clarification import DISCORD_EPOCH_MS, Discord
-from personal_agent.models import ControlError, ProviderRateLimit
-from personal_agent.outreach import Outreach
-from personal_agent.supervisor import SpriteActivity
-from personal_agent.voice_clarification import VoiceReceipt
+from nox.adapters.fake import FakeRuntime
+from nox.api import ControlAPI
+from nox.config import Config, ConfigError
+from nox.contact_policy import ContactPolicy
+from nox.db import Store
+from nox.discord_clarification import DISCORD_EPOCH_MS, Discord
+from nox.discord_interactions import interaction
+from nox.models import ControlError, ProviderRateLimit
+from nox.outreach import Outreach
+from nox.supervisor import SpriteActivity
+from nox.voice_clarification import VoiceQuestion, VoiceReceipt
 
 
 REPO = "Owner/Fixture"
@@ -53,16 +54,16 @@ class OutreachTests(unittest.TestCase):
         self.api = ControlAPI(self.config, self.store, FakeRuntime(), wake=self.wake)
         self.activity = SpriteActivity(False, Event(), lambda: None)
         self.outreach = self.reopen()
-        (self.root / "voice-test.toml").write_text(
+        (self.root / "voice.toml").write_text(
             f'connection_id = "123"\nfrom_number = "+12025550123"\nsip_destination = "{SIP}"\n'
             'webhook_url = "https://example.test/voice"\ntelnyx_public_key = "fixture"\n',
         )
         for settings in self.root.glob("*.toml"):
             settings.chmod(0o600)
         for patcher in (
-            patch("personal_agent.discord_clarification.request", side_effect=self.dispatch),
-            patch("personal_agent.voice_clarification.request", side_effect=self.dispatch),
-            patch("personal_agent.discord_clarification.time", SimpleNamespace(time=lambda: self.now)),
+            patch("nox.discord_clarification.request", side_effect=self.dispatch),
+            patch("nox.voice_clarification.request", side_effect=self.dispatch),
+            patch("nox.discord_clarification.time", SimpleNamespace(time=lambda: self.now)),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -74,8 +75,11 @@ class OutreachTests(unittest.TestCase):
         return Outreach(config or self.config, Store(self.store.path), self.activity, clock=lambda: self.now)
 
     def delegation(self, key="fixture", *, mode="discord"):
-        return {"op": "delegate", "repository": REPO, "issues": [1], "contact": mode, "idempotency_key": key,
-                "constraints": "Please call about all changes", "policy": {"1": {"paths": ["x.py"], "test": ["true"]}}}
+        payload = {"op": "delegate", "repository": REPO, "issues": [1], "idempotency_key": key,
+                   "constraints": "Please call about all changes", "policy": {"1": {"paths": ["x.py"], "test": ["true"]}}}
+        if mode is not None:
+            payload["contact"] = mode
+        return payload
 
     def review(self, identifier):
         self.store.expose_question(identifier, BLOCKER["question"])
@@ -102,13 +106,45 @@ class OutreachTests(unittest.TestCase):
         return {"id": snowflake(timestamp), "type": 19, "channel_id": CHANNEL, "author": {"id": RECIPIENT},
                 "message_reference": {"message_id": message, "channel_id": CHANNEL}, "content": "confirm 2", **changes}
 
+    def test_default_routes_and_explicit_override(self):
+        cases = [
+            (self.policy, None, "discord-then-voice"),
+            (replace(self.policy, discord_channel=CHANNEL), None, "discord-channel-then-voice"),
+            (replace(self.policy, discord_channel=CHANNEL, sip_destination=None), None, "discord-channel"),
+            (replace(self.policy, sip_destination=None), None, "discord"),
+            (None, None, "local"),
+            (replace(self.policy, default_mode="local"), None, "local"),
+            (self.policy, "local", "local"),
+        ]
+        for index, (policy, override, mode) in enumerate(cases):
+            with self.subTest(mode=mode, override=override):
+                config = replace(self.config, contact=policy)
+                api = ControlAPI(config, self.store, FakeRuntime())
+                result = api.dispatch(self.delegation(f"default-{index}", mode=override))
+                with closing(self.store.connect()) as db:
+                    saved = db.execute("SELECT contact_approval FROM delegations WHERE id = ?",
+                                       (result["delegation"]["id"],)).fetchone()[0]
+                self.assertEqual(json.loads(saved) if saved else None,
+                                 policy.approval(mode) if mode != "local" else None)
+
+    def test_omitted_contact_on_retry_preserves_original_route(self):
+        request = self.delegation(mode=None)
+        original = self.api.dispatch(request)["delegation"]["id"]
+        changed = replace(self.config, contact=replace(self.policy, default_mode="local"))
+        retry = ControlAPI(changed, self.store, FakeRuntime()).dispatch(request)
+        self.assertFalse(retry["created"])
+        self.assertEqual(retry["delegation"]["id"], original)
+        with closing(self.store.connect()) as db:
+            saved = db.execute("SELECT contact_approval FROM delegations WHERE id = ?", (original,)).fetchone()[0]
+        self.assertEqual(json.loads(saved)["mode"], "discord-then-voice")
+
     def test_detects_only_manager_assessed_opted_in_questions_and_collects_after_restart(self):
         active, identifier = self.blocker(reviewed=False)
         local, other = self.blocker("local", mode="local")
         dm, sent = self.sent()
         invalid = self.reply(sent["id"], self.now + 4, message_reference={})
         confirmed = self.reply(sent["id"], self.now + 5)
-        with patch.object(Discord, "call", side_effect=[dm, sent, [invalid], [confirmed]]) as request:
+        with patch.object(Discord, "call", side_effect=[dm, sent, [invalid], [confirmed], sent]) as request:
             self.assertFalse(self.outreach.process())
             request.assert_not_called()
             self.review(identifier)
@@ -117,7 +153,7 @@ class OutreachTests(unittest.TestCase):
             self.now += 6
             self.assertTrue(self.reopen().process())
             self.assertFalse(self.reopen().process())
-            self.assertEqual(request.call_count, 4)
+            self.assertEqual(request.call_count, 5)
             body = request.call_args_list[1].args[2]
             self.assertEqual(body["allowed_mentions"], {"parse": []})
             self.assertNotIn("Please call", body["content"])
@@ -138,7 +174,7 @@ class OutreachTests(unittest.TestCase):
         wrong_channel = self.reply(sent["id"], self.now + 5, channel_id="100000000000000008")
         owner_reply = self.reply(sent["id"], self.now + 4)
         with patch.object(Discord, "call", side_effect=[
-            {"id": CHANNEL, "type": 0}, sent, [other_user, wrong_channel], [owner_reply],
+            {"id": CHANNEL, "type": 0}, sent, [other_user, wrong_channel], [owner_reply], sent,
         ]) as discord:
             self.assertTrue(outreach.process())
             self.assertEqual(self.outcome(identifier), "discord_awaiting_reply")
@@ -150,10 +186,107 @@ class OutreachTests(unittest.TestCase):
             ("GET", f"/channels/{CHANNEL}"), ("POST", f"/channels/{CHANNEL}/messages"),
             ("GET", f"/channels/{CHANNEL}/messages?limit=100"),
             ("GET", f"/channels/{CHANNEL}/messages?limit=100"),
+            ("POST", f"/channels/{CHANNEL}/messages"),
         ])
         self.assertEqual(discord.call_args_list[1].args[2]["allowed_mentions"], {"parse": []})
         self.assertEqual(self.store.question(identifier)["choice"], "detailed")
         self.assertEqual(self.store.job(job)["session_id"], SESSION)
+
+    def test_automatic_natural_language_reply_posts_notice_before_queueing(self):
+        job, identifier = self.blocker(mode="discord-then-voice")
+        dm, sent = self.sent()
+        prose = "I would want the agent to go ahead with the second choice"
+        reply = self.reply(sent["id"], self.now + 1, content=prose)
+
+        def notice(verb, path, payload):
+            self.assertEqual(payload["content"], "the agent has resumed with the task")
+            self.assertEqual(self.store.job(job)["status"], "awaiting_clarification")
+            return sent
+
+        unclear = self.reply(sent["id"], self.now + 1, content="I don't know yet")
+        reply["id"] = snowflake(self.now + 3)
+        responses = iter([dm, sent, [unclear], [unclear], [reply, unclear]])
+
+        def route(*args):
+            if args[0] == "POST" and len(args) == 3 and args[2].get("content") == "the agent has resumed with the task":
+                return notice(*args)
+            return next(responses)
+
+        with patch.object(VoiceQuestion, "recognize", side_effect=[None, "detailed"]) as classify, \
+             patch.object(Discord, "call", side_effect=route):
+            self.assertTrue(self.outreach.process())
+            self.now += 2
+            self.assertTrue(self.outreach.process())
+            self.assertTrue(self.outreach.process())
+            self.assertIsNone(self.store.question(identifier)["choice"])
+            self.now += 2
+            self.assertFalse(self.outreach.process())
+            self.assertEqual(classify.call_args_list, [call("I don't know yet"), call(prose)])
+        self.assertEqual(self.store.question(identifier)["choice"], "detailed")
+        self.assertEqual(self.store.job(job)["status"], "queued")
+
+    @requires_voice
+    def test_phone_review_yes_queues_the_original_session(self):
+        self.run_phone_review("yes", "detailed")
+
+    @requires_voice
+    def test_phone_review_other_interprets_text_and_queues_the_original_session(self):
+        self.run_phone_review("other", "concise")
+
+    def run_phone_review(self, action, final_choice):
+        job, identifier = self.blocker(action, mode=None)
+        dm, sent = self.sent()
+        review_message = {"id": snowflake(self.now + 125), "channel_id": CHANNEL}
+        self.outreach.interactions_enabled = True
+
+        def call_receiver(settings, state, port, dial, preference, question, *, before_dial, literal_only):
+            self.assertFalse(literal_only)
+            before_dial()
+            state.mkdir(mode=0o700)
+            question.receipt(state, "detailed")
+            return {"confirmation_pending": True}
+
+        with patch.object(Discord, "call", side_effect=[dm, sent, [], review_message]) as discord, \
+             patch("nox.voice_receiver.run_receiver", side_effect=call_receiver):
+            self.assertTrue(self.outreach.process())
+            self.now += 126
+            self.assertTrue(self.outreach.process())
+            body = discord.call_args.args[2]
+            self.assertIn("Which style?", body["content"])
+            self.assertIn("detailed", body["content"])
+            self.assertEqual([b["label"] for b in body["components"][0]["components"]], ["YES", "Other"])
+
+        payload = {"id": snowflake(self.now), "type": 3, "channel_id": CHANNEL,
+                   "message": {"id": review_message["id"]}, "user": {"id": RECIPIENT},
+                   "data": {"custom_id": f"nox:{action}:{identifier}"}}
+        with patch("nox.discord_interactions.time", SimpleNamespace(time=lambda: self.now)):
+            wrong_user = dict(payload, user={"id": "100000000000000009"})
+            self.assertIn("unavailable", interaction(self.config, wrong_user, RECIPIENT)["data"]["content"])
+            response = interaction(self.config, payload, RECIPIENT)
+            if action == "other":
+                self.assertEqual(response["type"], 9)
+                payload["id"] = snowflake(self.now + 1)
+                payload["type"] = 5
+                payload["data"] = {"custom_id": response["data"]["custom_id"],
+                                   "components": [{"component": {"custom_id": "answer",
+                                                                 "value": "I'd go with the first choice"}}]}
+                response = interaction(self.config, payload, RECIPIENT)
+            self.assertEqual(response["data"]["content"], "Answer received.")
+
+        def notice(verb, path, payload):
+            self.assertEqual(payload["content"], "the agent has resumed with the task")
+            self.assertEqual(self.store.job(job)["status"], "awaiting_clarification")
+            return review_message
+
+        with patch.object(Discord, "call", side_effect=notice) as discord, \
+             patch.object(VoiceQuestion, "recognize", return_value=final_choice) as classify:
+            self.assertFalse(self.outreach.process())
+            self.assertFalse(self.outreach.process())
+            discord.assert_called_once()
+            self.assertEqual(classify.call_count, int(action == "other"))
+        self.assertEqual(self.store.question(identifier)["choice"], final_choice)
+        self.assertEqual(self.store.job(job)["session_id"], SESSION)
+        self.assertEqual(self.store.job(job)["status"], "queued")
 
     def test_server_contact_requires_approval_and_cannot_redirect_after_a_channel_change(self):
         with self.assertRaisesRegex(ControlError, "no owner approval"):
@@ -199,7 +332,7 @@ class OutreachTests(unittest.TestCase):
 
         sent = {"id": snowflake(self.now), "channel_id": CHANNEL}
         with patch.object(Discord, "call", side_effect=[{"id": CHANNEL, "type": 0}, sent, [], []]) as discord, \
-             patch("personal_agent.voice_call_smoke.run_receiver", side_effect=capture) as dial:
+             patch("nox.voice_receiver.run_receiver", side_effect=capture) as dial:
             self.assertTrue(outreach.process())
             self.now += 119
             self.assertTrue(self.reopen(config).process())
@@ -226,7 +359,7 @@ class OutreachTests(unittest.TestCase):
         sent = {"id": snowflake(self.now), "channel_id": CHANNEL}
         skip = self.reply(sent["id"], self.now + 10, content="skip")
         with patch.object(Discord, "call", side_effect=[{"id": CHANNEL, "type": 0}, sent, [skip]]), \
-             patch("personal_agent.voice_call_smoke.run_receiver") as dial:
+             patch("nox.voice_receiver.run_receiver") as dial:
             self.reopen(config).process()
             self.now += 121
             self.reopen(config).process()
@@ -253,7 +386,7 @@ class OutreachTests(unittest.TestCase):
             return {"confirmation_pending": True}
 
         with patch.object(Discord, "call", side_effect=[dm, sent, [late]]) as request, \
-             patch("personal_agent.voice_call_smoke.run_receiver", side_effect=capture) as dial:
+             patch("nox.voice_receiver.run_receiver", side_effect=capture) as dial:
             self.outreach.process()
             self.now += 126
             self.reopen().process()
@@ -271,8 +404,8 @@ class OutreachTests(unittest.TestCase):
         job, identifier = self.blocker(mode="discord-then-voice")
         dm, sent = self.sent()
         reply = self.reply(sent["id"], self.now + 119)
-        with patch.object(Discord, "call", side_effect=[dm, sent, [reply]]), \
-             patch("personal_agent.voice_call_smoke.run_receiver") as dial:
+        with patch.object(Discord, "call", side_effect=[dm, sent, [reply], sent]), \
+             patch("nox.voice_receiver.run_receiver") as dial:
             self.outreach.process()
             self.now += 121
             self.reopen().process()
@@ -286,7 +419,7 @@ class OutreachTests(unittest.TestCase):
         dm, sent = self.sent()
         skip = self.reply(sent["id"], self.now + 10, content="skip")
         with patch.object(Discord, "call", side_effect=[dm, sent, [skip]]) as request, \
-             patch("personal_agent.voice_call_smoke.run_receiver") as dial:
+             patch("nox.voice_receiver.run_receiver") as dial:
             self.outreach.process()
             self.now += 121
             self.reopen().process()
@@ -301,7 +434,7 @@ class OutreachTests(unittest.TestCase):
         _, identifier = self.blocker(mode="discord-then-voice")
         dm, _ = self.sent()
         with patch.object(Discord, "call", side_effect=[dm, ControlError("discord_unavailable", "uncertain")]) as request, \
-             patch("personal_agent.voice_call_smoke.run_receiver") as dial:
+             patch("nox.voice_receiver.run_receiver") as dial:
             self.outreach.process()
             self.now += 300
             self.reopen().process()
@@ -311,7 +444,7 @@ class OutreachTests(unittest.TestCase):
         _, interrupted = self.blocker("interrupted", mode="discord-then-voice")
         row = self.outreach.pending()[0]
         self.assertIsNone(self.outreach.reserve(row, "voice"))
-        with patch.object(Discord, "call") as request, patch("personal_agent.voice_call_smoke.run_receiver") as dial:
+        with patch.object(Discord, "call") as request, patch("nox.voice_receiver.run_receiver") as dial:
             self.reopen().process()
             request.assert_not_called()
             dial.assert_not_called()
@@ -327,9 +460,9 @@ class OutreachTests(unittest.TestCase):
         self.assertEqual(self.outcome(identifier), "discord_quiet_hours")
         self.now += 3600
         with patch.object(Discord, "call", side_effect=[*self.sent(), []]), \
-             patch("personal_agent.voice_call_smoke.run_receiver") as dial:
+             patch("nox.voice_receiver.run_receiver") as dial:
             self.outreach.process()
-            settings = self.root / "voice-test.toml"
+            settings = self.root / "voice.toml"
             settings.write_text(settings.read_text().replace(SIP, "sip:other@example.test"))
             self.now += 121
             self.outreach.process()
@@ -342,7 +475,7 @@ class OutreachTests(unittest.TestCase):
         config = replace(self.config, contact=replace(self.policy, window_end=time(11)))
         _, first = self.blocker(mode="discord-then-voice")
         with patch.object(Discord, "call", side_effect=[*self.sent(), []]) as request, \
-             patch("personal_agent.voice_call_smoke.run_receiver", return_value={}) as dial:
+             patch("nox.voice_receiver.run_receiver", return_value={}) as dial:
             self.reopen(config).process()
             self.now += 121
             self.reopen(config).process()
@@ -355,7 +488,7 @@ class OutreachTests(unittest.TestCase):
             self.assertEqual(request.call_count, 3)
         _, second = self.blocker("second", mode="discord-then-voice")
         with patch.object(Discord, "call", side_effect=[*self.sent(), []]), \
-             patch("personal_agent.voice_call_smoke.run_receiver") as dial:
+             patch("nox.voice_receiver.run_receiver") as dial:
             self.reopen(config).process()
             self.now += 121
             self.reopen(config).process()
@@ -463,7 +596,7 @@ class ContactConfigurationTests(unittest.TestCase):
 
     def test_overlapping_lease_consumers_do_not_release_each_others_lease(self):
         activity = SpriteActivity(True, Event(), lambda: None)
-        with patch("personal_agent.supervisor.lease_command") as command:
+        with patch("nox.supervisor.lease_command") as command:
             with activity.hold():
                 with activity.hold():
                     command.assert_called_once_with("--for", "10m")

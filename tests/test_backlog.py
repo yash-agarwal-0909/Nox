@@ -4,13 +4,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from personal_agent.adapters.codex import RuntimeEvent, RuntimeFailure, TurnResult
-from personal_agent.backlog import Backlog, parse_policy, validate_schedule
-from personal_agent.backlog_smoke import fixture_roles
-from personal_agent.config import Config
-from personal_agent.db import Store
-from personal_agent.github import GitHub, Issue, Repository
-from personal_agent.models import ControlError, DelegationRequest
+from nox.adapters.codex import RuntimeEvent, RuntimeFailure, TurnResult
+from nox.backlog import Backlog, parse_policy, validate_schedule
+from nox.backlog_smoke import fixture_roles
+from nox.config import Config
+from nox.db import Store
+from nox.github import GitHub, Issue, Repository
+from nox.models import ControlError, DelegationRequest
 
 
 REPO = "Owner/Fixture"

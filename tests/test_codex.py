@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from personal_agent.adapters.codex import CodexRuntime, RuntimeFailure, classify_error, parse_events
-from personal_agent.codex_smoke import run_smoke, verify_detail
+from nox.adapters.codex import CodexRuntime, RuntimeFailure, classify_error, parse_events
+from nox.codex_smoke import run_smoke, verify_detail
 
 
 MANAGER = "01931c15-1288-7ad0-8c30-895213d70fee"
@@ -184,7 +184,7 @@ class CodexTests(unittest.TestCase):
             list(parse_events([json.dumps({"message": "private"}).encode()]))
 
     def test_three_turn_probe_uses_exact_session_and_records_identity_events(self):
-        with patch("personal_agent.codex_smoke.CodexRuntime", return_value=self.runtime):
+        with patch("nox.codex_smoke.CodexRuntime", return_value=self.runtime):
             evidence = run_smoke(self.root, timeout=3)
         self.assertTrue(evidence["exact_session_resume"])
         self.assertNotEqual(evidence["manager"]["detail"], evidence["worker"]["detail"])

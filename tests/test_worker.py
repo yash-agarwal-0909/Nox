@@ -7,19 +7,19 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from personal_agent.adapters.codex import RuntimeEvent, RuntimeFailure, TurnResult
-from personal_agent.adapters.fake import FakeRuntime
-from personal_agent.api import ControlAPI
-from personal_agent.commands import run_command
-from personal_agent.config import Config
-from personal_agent.db import MIGRATIONS, Store
-from personal_agent.git import Git
-from personal_agent.github import GitHub, Issue, Repository, validate_pull
-from personal_agent.github_smoke import DEMO_BODY, DEMO_MARKER, DEMO_TITLE, demo_issue
-from personal_agent.models import ControlError, DelegationRequest
-from personal_agent.retention import clean_worktree
-from personal_agent.voice_clarification import VoiceQuestion, VoiceReceipt
-from personal_agent.worker import run_job, validate_paths
+from nox.adapters.codex import RuntimeEvent, RuntimeFailure, TurnResult
+from nox.adapters.fake import FakeRuntime
+from nox.api import ControlAPI
+from nox.commands import run_command
+from nox.config import Config
+from nox.db import MIGRATIONS, Store
+from nox.git import Git
+from nox.github import GitHub, Issue, Repository, validate_pull
+from nox.github_smoke import DEMO_BODY, DEMO_MARKER, DEMO_TITLE, demo_issue
+from nox.models import ControlError, DelegationRequest
+from nox.retention import clean_worktree
+from nox.voice_clarification import VoiceQuestion, VoiceReceipt
+from nox.worker import run_job, validate_paths
 
 
 REPO = "Owner/Fixture"
@@ -35,7 +35,7 @@ class GitHubTests(unittest.TestCase):
         self.github = GitHub("http://sprite.internal/v1/gateway/github/conn_fixture")
         self.repository = Repository(REPO, "trunk")
         self.sha = "a" * 40
-        self.branch = "personal-agent/issue-1-test"
+        self.branch = "nox/issue-1-test"
         self.pull = {
             "number": 42, "state": "open", "html_url": f"https://github.com/{REPO}/pull/42",
             "head": {"repo": {"full_name": REPO}, "ref": self.branch, "sha": self.sha},
@@ -221,7 +221,7 @@ class WorkerTests(unittest.TestCase):
 
     def test_migration_preserves_an_existing_queued_phase1_job(self):
         legacy = Store(self.root / "legacy.sqlite3")
-        with patch("personal_agent.db.MIGRATIONS", MIGRATIONS[:1]):
+        with patch("nox.db.MIGRATIONS", MIGRATIONS[:1]):
             legacy.migrate()
         with closing(legacy.connect()) as db, db:
             db.execute("INSERT INTO delegations VALUES (?, ?, ?, ?, ?, ?)",
@@ -272,7 +272,7 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(error.exception.code, code)
         voice = VoiceQuestion(clarification["id"], blocked["id"], SESSION, "Choose the desired value.", ("42", "99"))
         voice.receipt(self.root, voice.recognize("Option two."))
-        with patch("personal_agent.voice_clarification.request", side_effect=lambda _socket, data: api.dispatch(data)):
+        with patch("nox.voice_clarification.request", side_effect=lambda _socket, data: api.dispatch(data)):
             receipt = VoiceReceipt.load(self.root / "answer.json")
             self.assertTrue(receipt.confirm(self.config.socket_path, clarification["id"], "99")["accepted"])
         self.assertFalse(api.dispatch(payload)["accepted"])

@@ -4,11 +4,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from personal_agent.adapters.fake import FakeRuntime
-from personal_agent.api import ControlAPI
-from personal_agent.config import Config
-from personal_agent.db import Store
-from personal_agent.web import Inbox, WebError, Workspace, issues_view, public_receipt, repository_url, snapshot, submission
+from nox.adapters.fake import FakeRuntime
+from nox.api import ControlAPI
+from nox.config import Config
+from nox.db import Store
+from nox.web import Inbox, WebError, Workspace, issues_view, public_receipt, repository_url, snapshot, submission
 
 
 REPO = "Owner/Fixture"
