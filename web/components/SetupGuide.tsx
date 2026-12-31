@@ -1,7 +1,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import styles from "./setup-guide.module.css";
 
-const project = "https://github.com/yash-agarwal-0909/personal-agent-test";
+const project = "https://github.com/yash-agarwal-0909/Nox";
 const flyDashboard = "https://fly.io/dashboard";
 const flyConnectors = "https://docs.fly.io/sprites/sprites-2/connectors";
 const telnyxPortal = "https://portal.telnyx.com/";

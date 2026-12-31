@@ -26,7 +26,7 @@ from .db import Store
 from .github import GitHub, repo_route
 from .models import ControlError, DelegationRequest, IDENTIFIER
 
-WEB = Path(__file__).resolve().parents[2] / "web_final" / "server_templates"
+WEB = Path(__file__).resolve().parents[2] / "web" / "server_templates"
 EXAMPLE = "superfly/flyctl"
 EXAMPLE_ISSUE = 6439
 EXAMPLE_PROMPT = "Solve the selected issue. Keep the change focused, run the approved tests, and open a pull request for review."

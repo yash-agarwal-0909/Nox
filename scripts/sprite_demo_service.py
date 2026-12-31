@@ -58,7 +58,7 @@ def main():
         node = shutil.which("node")
         if not node:
             raise SystemExit("Node.js is required to start the NOX website.")
-        os.chdir(ROOT / "web_final")
+        os.chdir(ROOT / "web")
         os.execve(node, [node, "node_modules/next/dist/bin/next", "start",
                          "--hostname", "0.0.0.0", "--port", "3000"], environment)
 

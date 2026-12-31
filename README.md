@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="web_final/public/logo-readme.png" alt="NOX logo" width="140">
+  <img src="web/public/logo-readme.png" alt="NOX logo" width="140">
 </p>
 
 <h1 align="center">NOX</h1>

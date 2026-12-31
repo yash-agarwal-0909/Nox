@@ -46,7 +46,7 @@ sprite-env connectors find github</code></pre></figure>
       <h2>Reproduce the demo</h2>
       <p>The public picker loads current issues from <a href="https://github.com/superfly/flyctl">superfly/flyctl</a>. It selects <a href="https://github.com/superfly/flyctl/issues/6439">issue #6439</a> when open, or another open issue when that one is unavailable.</p>
       <figure class="command"><figcaption>Public demo prompt</figcaption><pre><code>Solve the selected issue. Keep the change focused, run the approved tests, and open a pull request for review.</code></pre></figure>
-      <p>The verified personal installation used <a href="https://github.com/yash-agarwal-0909/personal-agent-test/issues/17">issue #17 in yash-agarwal-0909/personal-agent-test</a> and produced <a href="https://github.com/yash-agarwal-0909/personal-agent-test/pull/18">PR #18</a>. This repository requires GitHub access. To reproduce the workflow on your own installation, use the same approved issue if you have access, or create an equivalent issue in your own test repository. Approve edits to <code>scripts/discord_digest_layout.py</code> and <code>tests/test_discord_digest_layout.py</code>.</p>
+      <p>The verified personal installation used <a href="https://github.com/yash-agarwal-0909/Nox/issues/17">issue #17 in yash-agarwal-0909/Nox</a> and produced <a href="https://github.com/yash-agarwal-0909/Nox/pull/18">PR #18</a>. To reproduce the workflow on your own installation, use the same issue or create an equivalent issue in your own repository, and ensure your installation has the required GitHub access. Approve edits to <code>scripts/discord_digest_layout.py</code> and <code>tests/test_discord_digest_layout.py</code>.</p>
       <figure class="command"><figcaption>Issue #17 delegation prompt</figcaption><pre><code>Ask the developer which digest layout to use and wait for the linked Discord server reply.</code></pre></figure>
       <figure class="command"><figcaption>Example approved-policy.json for issue #17</figcaption><pre><code>{
   "17": {
@@ -88,7 +88,7 @@ nox status DELEGATION_ID</code></pre></figure>
       <p>For SIP fallback, delegate a fresh approved issue with the saved voice route. After confirmed Discord delivery, let the reply window expire during your allowed hours. Answer the SIP call and say one of the offered choices. In Discord, select YES to accept the interpretation or Other to enter a correction.</p>
       <p>Run <code>python3 setup-nox.py</code> to save the Discord application public key and print both HTTPS callback URLs. Save the Discord URL under Interactions Endpoint URL and the Telnyx URL under the Voice API application's Webhook URL.</p>
       <p>If Discord delivery fails or is uncertain, the question stays open for a local answer. A linked <code>skip</code> stops outreach. For the HTTPS receiver preflight and manually authorized call procedure, see the project’s voice guide.</p>
-      <p><a href="https://github.com/yash-agarwal-0909/personal-agent-test#install-on-the-sprite">Voice receiver and preflight</a> · <a href="https://github.com/yash-agarwal-0909/personal-agent-test#answer-a-blocker">Outreach configuration</a></p>
+      <p><a href="https://github.com/yash-agarwal-0909/Nox#install-on-the-sprite">Voice receiver and preflight</a> · <a href="https://github.com/yash-agarwal-0909/Nox#answer-a-blocker">Outreach configuration</a></p>
     </section>
     <section id="troubleshoot">
       <h2>Troubleshooting</h2>
@@ -98,7 +98,7 @@ nox status DELEGATION_ID</code></pre></figure>
         <li>If a run is held, check <code>nox report DELEGATION_ID</code> on the Sprite for the stored state.</li>
         <li>Keep the owner workspace on loopback. A public review queue can share an inbox with the owner process, while the control socket stays private.</li>
       </ul>
-      <p><a href="https://github.com/yash-agarwal-0909/personal-agent-test">Project repository</a></p>
+      <p><a href="https://github.com/yash-agarwal-0909/Nox">Project repository</a></p>
     </section>
   </article>
 </div>
