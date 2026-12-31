@@ -1,4 +1,10 @@
-# NOX
+<p align="center">
+  <img src="web_final/public/logo-readme.png" alt="NOX logo" width="140">
+</p>
+
+<h1 align="center">NOX</h1>
+
+<p align="center">Delegate &amp; step away. Your agents will call when needed.</p>
 
 NOX is a private engineering agent for [Fly Sprites](https://docs.fly.io/sprites/quickstart). Delegate approved GitHub issues from Codex, let a background worker implement them, and get a tested pull request. If the worker needs a decision, NOX can reach you in Discord and follow up with a SIP call.
 
