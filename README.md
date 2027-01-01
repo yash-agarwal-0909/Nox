@@ -1,12 +1,20 @@
-<p align="center">
-  <img src="web/public/logo-readme.png" alt="NOX logo" width="140">
-</p>
-
-<h1 align="center">NOX</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="web/public/nox-wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="web/public/nox-wordmark-light.svg">
+    <img src="web/public/nox-wordmark-light.svg" alt="NOX" width="240">
+  </picture>
+</h1>
 
 <p align="center">Delegate &amp; step away. Your agents will call when needed.</p>
 
 NOX is a private engineering agent for [Fly Sprites](https://docs.fly.io/sprites/quickstart). Delegate approved GitHub issues from Codex, let a background worker implement them, and get a tested pull request. If the worker needs a decision, NOX can reach you in Discord and follow up with a SIP call.
+
+https://github.com/user-attachments/assets/d15dc399-cb0a-460e-87c6-60d454d76a9f
+
+## ARCHITECTURE DIAGRAM
+
+![NOX architecture showing how Fly Sprites, the coding agent, GitHub, Discord, Deepgram, and Telnyx connect](web/public/architecture_diagram.png)
 
 ## Install on the Sprite
 
