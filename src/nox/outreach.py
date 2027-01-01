@@ -196,7 +196,7 @@ class Outreach:
                 return False
             ensure_lease()
             state.parent.mkdir(mode=0o700, exist_ok=True)
-            report = run_receiver(settings, state, 8080, True, False, question,
+            report = run_receiver(settings, state, settings.receiver_port, True, False, question,
                                   before_dial=lambda: self.guard_delivery(row, "voice"), literal_only=not self.interactions_enabled)
             if self.interactions_enabled and (report.get("confirmation_pending") or report.get("answered_and_hung_up")):
                 return self.voice_review(row, approval, state, ensure_lease)

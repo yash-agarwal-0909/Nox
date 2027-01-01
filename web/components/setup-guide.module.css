@@ -173,6 +173,31 @@
   font-weight: 550;
 }
 
+.commandCaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.copyButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid rgba(29, 33, 27, 0.16);
+  border-radius: 6px;
+  background: rgba(253, 252, 249, 0.58);
+  color: #364333;
+  cursor: pointer;
+}
+
+.copyButton:hover {
+  background: #fdfcf9;
+}
+
 .guide pre {
   padding: 9px 12px 11px;
   white-space: pre-wrap;

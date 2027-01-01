@@ -1,10 +1,12 @@
-import type { MouseEvent, ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { Check, Copy } from "lucide-react";
 import styles from "./setup-guide.module.css";
 
 const project = "https://github.com/yash-agarwal-0909/Nox";
 const flyDashboard = "https://fly.io/dashboard";
 const flyConnectors = "https://docs.fly.io/sprites/sprites-2/connectors";
 const telnyxPortal = "https://portal.telnyx.com/";
+const installerPath = "/downloads/setup-nox.py";
 
 const sections = [
   ["start", "Before you start"],
@@ -42,15 +44,48 @@ function Note({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Command({ label, children }: { label: string; children: string }) {
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+
+  useEffect(() => {
+    if (status === "idle") return;
+    const reset = window.setTimeout(() => setStatus("idle"), 2500);
+    return () => window.clearTimeout(reset);
+  }, [status]);
+
+  async function copyCommand() {
+    try {
+      await navigator.clipboard.writeText(children);
+      setStatus("copied");
+    } catch {
+      setStatus("failed");
+    }
+  }
+
   return (
     <figure>
-      <figcaption>{label}</figcaption>
+      <figcaption className={styles.commandCaption}>
+        <span>{label}</span>
+        <button type="button" className={styles.copyButton} onClick={copyCommand}>
+          {status === "copied" ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+          {status === "copied" ? "Copied" : status === "failed" ? "Copy failed" : "Copy"}
+        </button>
+        <span role="status" className="sr-only">
+          {status === "copied" ? "Command copied to clipboard." : status === "failed" ? "Could not copy the command." : ""}
+        </span>
+      </figcaption>
       <pre><code>{children}</code></pre>
     </figure>
   );
 }
 
 export default function SetupGuide() {
+  const [installerUrl, setInstallerUrl] = useState(process.env.NEXT_PUBLIC_NOX_INSTALLER_URL);
+  useEffect(() => {
+    if (!process.env.NEXT_PUBLIC_NOX_INSTALLER_URL) {
+      setInstallerUrl(new URL(installerPath, window.location.origin).href);
+    }
+  }, []);
+
   return (
     <div className={styles.workspace}>
       <header className={styles.header} data-demo-anim="down">
@@ -71,11 +106,11 @@ export default function SetupGuide() {
         >
           <section id="setup-start">
             <h3 tabIndex={-1}>Before you start</h3>
-            <p>Use an interactive terminal on your computer with Python 3.11 or newer. <a href="/downloads/setup-nox.py" download>Download the self-contained NOX installer</a>, then run it from the folder where you saved it.</p>
-            <Command label="Run on your computer">{`curl --fail --location --remote-name "${process.env.NEXT_PUBLIC_NOX_INSTALLER_URL ?? "https://nox-web--personal-agent--default--alfredicestorm.sprites.app/downloads/setup-nox.py"}"
-python3 setup-nox.py`}</Command>
+            <p>Use <strong>Try Demo</strong> to run the hosted browser demo with your microphone. To install the private agent on your own Sprite, <a href={installerPath} download>download the self-contained NOX installer</a> and run it in an interactive terminal with Python 3.11 or newer.</p>
+            <Command label="Run on your computer">{installerUrl ? `curl --fail --location --remote-name "${installerUrl}"
+python3 setup-nox.py` : "python3 setup-nox.py"}</Command>
             <Note title="Your setup stays on your Sprite">
-              Use your own Fly, ChatGPT, GitHub, Discord, Telnyx, and Deepgram accounts. Approve sign-ins in the browser and enter provider keys or bot tokens in Fly’s connector setup. The wizard writes private settings on your Sprite.
+              The private agent uses Fly, ChatGPT, and GitHub. If you select Discord outreach and SIP fallback, the wizard also asks for Discord, Telnyx, and Deepgram. Enter provider keys and bot tokens in Fly’s connector setup.
             </Note>
           </section>
 
@@ -89,9 +124,9 @@ python3 setup-nox.py`}</Command>
             <h3 tabIndex={-1}>2. Codex and GitHub sign-in</h3>
             <ul>
               <li><strong>Codex.</strong> The wizard checks for a saved ChatGPT login inside the Sprite. If needed, follow the device code flow or choose standard browser login. Device code sign-in may need to be enabled in your ChatGPT settings or by your workspace administrator.</li>
-              <li><strong>GitHub.</strong> Authorize GitHub CLI inside the Sprite for cloning and pushing branches. In Fly, connect GitHub and grant the selected Sprite access so NOX can read issues and create pull requests. The wizard reuses credentials it finds.</li>
+              <li><strong>GitHub.</strong> Authorize GitHub CLI inside the Sprite for cloning and pushing branches. In Fly, connect GitHub and grant the selected Sprite access to read issues and create pull requests. The wizard configures Git credentials and asks for an <code>OWNER/REPO</code> to verify.</li>
             </ul>
-            <p>When the checks pass, the wizard installs the Codex skills and registers NOX’s private background service. You give NOX a repository or issue link when you ask for work.</p>
+            <p>When the checks pass, the wizard installs the Codex skills and verifies NOX’s private background service. For the private agent alone, continue to <a href="#setup-first-task" onClick={jumpToSection}>Your first task</a>. The next steps apply if you chose outreach and SIP fallback.</p>
             <p className={styles.links}><a href="https://learn.chatgpt.com/docs/auth">Codex sign-in</a><a href="https://cli.github.com/manual/gh_auth_login">GitHub CLI sign-in</a><a href={flyConnectors}>Fly connector access</a></p>
           </section>
 
@@ -141,9 +176,9 @@ python3 setup-nox.py`}</Command>
 
           <section id="setup-verify">
             <h3 tabIndex={-1}>7. Verify and open NOX</h3>
-            <p>The wizard checks that your HTTPS URL reaches the receiver, unsigned callbacks are rejected, and the authenticated WebSocket carries synthetic media. It saves the approved settings, restarts NOX, and checks that the private service is ready.</p>
+            <p>For outreach and SIP fallback, the wizard checks both HTTPS routes, verifies synthetic WebSocket media, and tests Deepgram speech and transcription. It saves the approved settings, restarts NOX, and asks you to confirm the callback URLs are saved in the provider portals.</p>
             <Note title="Setup verification makes no call">
-              Look for <code>https_receiver_verified: true</code>, <code>public_media_verified: true</code>, and <code>dial_requested: false</code>. These results verify the receiver route and synthetic media. Live ringing and transcription are checked only during an authorized call.
+              Look for <code>https_receiver_verified: true</code>, <code>public_media_verified: true</code>, <code>deepgram_verified: true</code>, and <code>dial_requested: false</code>. Live ringing requires a call.
             </Note>
             <p>Choose <strong>Open a fresh Codex session</strong>. The wizard uses <code>codex --no-daemon</code> so the terminal chat has its own app server. Use the same command when opening Codex later from the Sprite shell.</p>
           </section>
@@ -151,15 +186,15 @@ python3 setup-nox.py`}</Command>
           <section id="setup-first-task">
             <h3 tabIndex={-1}>Your first task</h3>
             <Command label="Example prompt in Codex">{`Use NOX to implement https://github.com/OWNER/REPO/issues/42 and open a PR.`}</Command>
-            <p>Approve the issue scope and test command if Codex asks. NOX uses your saved contact route whenever the worker needs a decision.</p>
-            <p>Reply directly to the Discord question or wait for the SIP fallback. After a call, choose <strong>YES</strong> to accept the interpreted reply or <strong>Other</strong> to type a correction.</p>
+            <p>Approve the issue scope and test command if Codex asks. Answer clarifications in Codex or through your configured outreach route.</p>
+            <p>If you enabled outreach, reply directly to the Discord question or wait for the SIP fallback. After a call, choose <strong>YES</strong> to accept the interpreted reply or <strong>Other</strong> to type a correction.</p>
           </section>
 
           <section id="setup-troubleshoot">
             <h3 tabIndex={-1}>Troubleshooting</h3>
             <ul>
               <li><strong>Missing or restricted connector.</strong> Follow the wizard’s Fly link, check the account and Sprite grant, and save. A connected connector can still deny individual API routes.</li>
-              <li><strong>Callback check fails.</strong> Confirm the URL and path match the receiver’s public service and that the endpoint routes to port 8080 for Telnyx or 8081 for Discord. Keep the control service private.</li>
+              <li><strong>Callback check fails.</strong> Confirm the exact URL and path shown by the wizard. New Telnyx endpoints use port 8082, existing ones may use 8080, and Discord uses 8081. Keep the control service private.</li>
               <li><strong>Codex reopens a read-only conversation.</strong> Start it with <code>codex --no-daemon</code> inside the Sprite.</li>
               <li><strong>Setup was interrupted.</strong> Run <code>python3 setup-nox.py</code> again with the same Sprite. It rechecks existing logins, connectors, and saved settings.</li>
             </ul>

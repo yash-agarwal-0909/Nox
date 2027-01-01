@@ -24,25 +24,25 @@ From a checkout, run the wizard in an interactive terminal with Python 3.11 or n
 python3 setup-nox.py
 ```
 
-Choose a Sprite and follow the sign-in and connector prompts. The wizard installs the private NOX service, the `nox` command, and Codex skills. Choose **Open a fresh Codex session** at the end, or run `codex --no-daemon` later from any folder inside the same Sprite account.
+Choose the private agent for Codex and GitHub delegation, or enable Discord outreach and SIP fallback. The wizard configures GitHub CLI credentials, verifies access to one repository, and checks the installed NOX command, Codex skills, and private service. Choose **Open a fresh Codex session** at the end, or run `codex --no-daemon` later from the Sprite.
 
 | Connection | What to configure |
 | --- | --- |
 | [Fly](https://fly.io/dashboard) | [Install Fly CLI](https://fly.io/docs/flyctl/install/) and grant the selected Sprite access to each [connector](https://docs.fly.io/sprites/sprites-2/connectors). |
 | [Codex](https://learn.chatgpt.com/docs/auth) | Sign in with your ChatGPT account on the Sprite. |
 | [GitHub](https://github.com/settings/installations) | Connect GitHub in Fly for issues and PRs. [Sign in with GitHub CLI](https://cli.github.com/manual/gh_auth_login) on the Sprite for authenticated Git clone and push. Grant access to the repositories you plan to delegate. |
-| [Discord](https://discord.com/developers/applications) | Install a bot with View Channel, Send Messages, and Read Message History in your channel. Save its token in the Fly connector. Copy the app’s **Public Key** from **General Information** into the wizard. For DMs, use a [custom API connector](https://docs.fly.io/sprites/api/2026-12-01/connectors/create-a-custom-api-connector) if the built-in connector cannot open a DM. |
+| [Discord](https://discord.com/developers/applications) | For outreach, install a bot with View Channel, Send Messages, and Read Message History in your channel. Save its token in the Fly connector. Copy the app’s **Public Key** from **General Information** into the wizard. For DMs, use a [custom API connector](https://docs.fly.io/sprites/api/2026-12-01/connectors/create-a-custom-api-connector) if the built-in connector cannot open a DM. |
 | [Telnyx](https://portal.telnyx.com/) | Save the API key in Fly. Provide a [Voice API Call Control application](https://developers.telnyx.com/docs/voice/programmable-voice/voice-api-fundamentals), approved E.164 caller ID, account webhook signing public key, and full SIP address for your registered client, such as [Linphone](https://www.linphone.org/). |
 | [Deepgram](https://console.deepgram.com/) | Create a [project API key](https://developers.deepgram.com/docs/create-additional-api-keys) and save it in the Fly connector. NOX uses it to speak the question and transcribe your reply. |
 
-The wizard prints both full HTTPS addresses for your Sprite. Use the exact URLs it gives you.
+If you enable outreach, configure Discord, Telnyx, and Deepgram. Use the exact HTTPS callback URLs the wizard prints.
 
 | Portal field | Sprite endpoint |
 | --- | --- |
 | Discord app → General Information → [Interactions Endpoint URL](https://docs.discord.com/developers/interactions/overview) | `nox-discord`, port `8081`, path `/discord/interactions`. Save after the wizard starts NOX so Discord can verify the signed callback. |
-| Telnyx Mission Control → Voice API → your application → [Webhook URL](https://developers.telnyx.com/docs/voice/programmable-voice/voice-api-fundamentals) | `nox-voice`, port `8080`, path `/telnyx`, or your existing receiver URL. Select API v2 and POST where available. NOX also supplies the URL when dialing. |
+| Telnyx Mission Control → Voice API → your application → [Webhook URL](https://developers.telnyx.com/docs/voice/programmable-voice/voice-api-fundamentals) | `nox-voice`, port `8082` for new endpoints, path `/telnyx`, or your existing receiver URL and port. Select API v2 and POST where available. NOX also supplies the URL when dialing. |
 
-Setup verifies the receivers without placing a call. The NOX control socket stays private. To package the same installer as a standalone file, run `python3 setup-nox.py --package /path/to/downloads/setup-nox.py`.
+Outreach setup verifies the receivers and Deepgram speech and transcription with a synthetic phrase. The NOX control socket stays private. To package the same installer as a standalone file, run `python3 setup-nox.py --package /path/to/downloads/setup-nox.py`.
 
 For a CLI-only install on a prepared Sprite, run `bash install.sh --register`. For an upgrade from a previous installation, rerun the wizard and approve the migration, or run `bash install.sh --register --migrate`. Upgrades preserve existing jobs, settings, and worktree paths. Run the wizard afterward to finish or verify voice configuration. If you scheduled a recheck automation, update its command to the new `nox` path. Run `bash uninstall.sh` to remove installed commands, skills, and the registered NOX service. Saved state remains available.
 

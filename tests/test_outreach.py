@@ -314,6 +314,9 @@ class OutreachTests(unittest.TestCase):
     def test_server_voice_fallback_calls_once_after_confirmed_delivery_expires(self):
         mode = "discord-channel-then-voice"
         config = replace(self.config, contact=replace(self.policy, discord_channel=CHANNEL))
+        voice = config.settings_dir / "voice.toml"
+        with voice.open("a") as settings:
+            settings.write("\nreceiver_port = 8082\n")
         self.api = ControlAPI(config, self.store, FakeRuntime(), wake=self.wake)
         outreach = self.reopen(config)
         job, identifier = self.blocker(mode=mode)
@@ -323,6 +326,7 @@ class OutreachTests(unittest.TestCase):
 
         def capture(settings, state, port, dial, preference, question, *, before_dial, literal_only):
             self.assertEqual(settings.destination, SIP)
+            self.assertEqual(port, 8082)
             self.assertEqual((question.job_id, question.session_id), (job, SESSION))
             self.assertTrue(dial and literal_only)
             before_dial()

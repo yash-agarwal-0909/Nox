@@ -341,7 +341,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.register:
             if migration:
                 remove_legacy_install(*migration)
-            register(layout, existing_manifest(layout))
+            register(layout, manifest)
         print(json.dumps({"installed": True, "cli": str(layout.binary("nox")),
                           "service_binary": str(layout.binary("nox-service")), "service": manifest["service"],
                           "registered": bool(manifest.get("registered_revision"))}, indent=2))

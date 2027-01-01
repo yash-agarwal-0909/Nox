@@ -70,6 +70,7 @@ class Settings:
     destination: str
     webhook: str
     public_key: str
+    receiver_port: int = 8080
 
     @classmethod
     def load(cls, path: Path) -> "Settings":
@@ -95,10 +96,13 @@ class Settings:
                 raise ValueError("application ID")
             if not re.fullmatch(r"\+[1-9][0-9]{6,14}", data["from_number"]):
                 raise ValueError("caller number")
+            port = data.get("receiver_port", 8080)
+            if type(port) is not int or not 1024 <= port <= 65535:
+                raise ValueError("receiver port")
             return cls(data["connection_id"], data["from_number"], destination,
-                       data["webhook_url"], data["telnyx_public_key"])
+                       data["webhook_url"], data["telnyx_public_key"], port)
         except (OSError, ValueError, TypeError, KeyError) as exc:
-            raise ControlError("voice_config_invalid", "Check the owner-only Sprite voice test TOML and its five fields") from exc
+            raise ControlError("voice_config_invalid", "Check the owner-only Sprite voice settings") from exc
 
 
 def gateway(provider: str) -> str:
@@ -124,6 +128,27 @@ async def post(client: ClientSession, url: str, limit: int, *, operation: str, *
             if len(body) > limit:
                 raise ControlError("voice_gateway_response_too_large", f"{operation} response exceeded {limit} bytes")
         return bytes(body)
+
+
+async def verify_speech() -> None:
+    deepgram = await asyncio.to_thread(gateway, "deepgram")
+    async with ClientSession(timeout=ClientTimeout(total=15)) as client:
+        pcm = await post(
+            client, deepgram + "/v1/speak?model=aura-2-thalia-en&encoding=linear16&sample_rate=8000&container=none",
+            MAX_PROMPT_PCM_BYTES, operation="Deepgram setup synthesis", json={"text": "NOX voice setup check."},
+        )
+        wav = make_prompt_wav(pcm)
+        raw = await post(
+            client, deepgram + "/v1/listen?model=nova-3", 65536,
+            operation="Deepgram setup transcription", data=wav, headers={"Content-Type": "audio/wav"},
+        )
+        try:
+            transcript = json.loads(raw)["results"]["channels"][0]["alternatives"][0]["transcript"]
+            if isinstance(transcript, str) and transcript.strip():
+                return
+        except (ValueError, KeyError, IndexError, TypeError):
+            pass
+        raise ControlError("voice_setup_transcription_failed", "Deepgram did not transcribe the setup phrase")
 
 
 @dataclass
@@ -479,7 +504,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=default_config_path().with_name("voice.toml"))
     parser.add_argument("--state", type=Path, required=True)
-    parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--port", type=int, help="Override the configured receiver port")
+    parser.add_argument("--verify-speech", action="store_true", help="Check Deepgram with a synthetic phrase")
     parser.add_argument("--dial", action="store_true", help="Place one explicitly approved SIP test call")
     parser.add_argument("--ask-confirmation-preference", action="store_true")
     parser.add_argument("--clarification")
@@ -495,8 +521,12 @@ def main() -> int:
         settings = Settings.load(args.config)
         question = (read_question(Config.load(args.agent_config).socket_path, args.clarification)
                     if args.clarification else None)
-        report = run_receiver(settings, args.state, args.port, args.dial, args.ask_confirmation_preference,
+        report = run_receiver(settings, args.state, args.port if args.port is not None else settings.receiver_port,
+                              args.dial, args.ask_confirmation_preference,
                               question, attempt=args.attempt)
+        if args.verify_speech:
+            asyncio.run(verify_speech())
+            report["deepgram_verified"] = True
     except ControlError as exc:
         print(json.dumps({"error": exc.code, "detail": str(exc)}))
         return 1

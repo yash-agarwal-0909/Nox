@@ -36,7 +36,7 @@ class SetupError(Exception):
 
 def heading(number, title):
     color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
-    label = f"  [{number}/7]  {title}"
+    label = f"  [{number}]  {title}"
     print(f"\n\033[1;36m{label}\033[0m" if color else f"\n{label}", flush=True)
 
 
@@ -161,7 +161,7 @@ def choose_target(fly):
     return org, name
 
 
-def configure_receiver_url(fly, org, sprite, *, name, port, path):
+def configure_receiver_url(fly, org, sprite, *, name, port, path, legacy_port=None):
     def services():
         response = read_json(fly, "sprites", "services", "list", "-o", org, sprite, "--json")
         items = response.get("services") if isinstance(response, dict) else None
@@ -179,8 +179,11 @@ def configure_receiver_url(fly, org, sprite, *, name, port, path):
             "--port", str(port), "--protocol", "http")
     else:
         endpoint = receiver.get("endpoint") or {}
-        if endpoint.get("port") != port or endpoint.get("protocol") != "http" or receiver.get("process"):
+        existing_port = endpoint.get("port")
+        if (existing_port != port and (legacy_port is None or existing_port != legacy_port)
+                or endpoint.get("protocol") != "http" or receiver.get("process")):
             raise SetupError(f"The {name} service already has a different definition.")
+        port = existing_port
         if receiver.get("exposure") != "public":
             approve(f"Make only the {name} endpoint on port {port} public?")
     if receiver is None or receiver.get("exposure") != "public":
@@ -189,7 +192,7 @@ def configure_receiver_url(fly, org, sprite, *, name, port, path):
     hostname = urlsplit(url).hostname if isinstance(url, str) else None
     if not hostname or not url.startswith("https://") or not hostname.endswith(".sprites.app"):
         raise SetupError(f"Fly did not return the public HTTPS URL for {name}.")
-    return url.rstrip("/") + path
+    return url.rstrip("/") + path, port
 
 
 def verify_discord_receiver(url):
@@ -224,6 +227,10 @@ def local_setup():
         run(fly, "auth", "login")
     org, sprite = choose_target(fly)
     print(f"    Target: {org}/{sprite}")
+    outreach = menu("What should this Sprite run?", [
+        "Private NOX agent · delegate in Codex and answer there",
+        "Private NOX agent with Discord outreach and SIP fallback",
+    ]) == 1
     remote = [fly, "sprites", "exec", "-o", org, "-s", sprite, "--no-port-forward"]
     if run(*remote, "--no-stdin", "--", "python3", "--version", capture=True, check=False).returncode:
         run(*remote, "--tty", "--timeout", "10m", "--", "bash", "-c",
@@ -241,35 +248,13 @@ def local_setup():
         run(*remote, "--stdin", "--", "tar", "-xzf", "-", "-C", staging, input_bytes=archive)
         command = ["--tty", "--timeout", "30m", "--dir", staging, "--", "python3", "-B", "setup-nox.py"]
         # Codex's standard browser login can need a forwarded localhost callback.
-        run(*remote[:-1], *command, "--sprite-auth", f"https://fly.io/dashboard/{org}/sprites")
+        auth = ["--sprite-auth", f"https://fly.io/dashboard/{org}/sprites"]
+        if outreach:
+            auth.append("--outreach")
+        run(*remote[:-1], *command, *auth)
 
-        heading(5, "Public HTTPS callbacks")
-        saved = run(*remote, "--no-stdin", "--dir", staging, "--", "python3", "-B", "setup-nox.py",
-                    "--saved-voice-url", check=False, capture=True)
-        if saved.returncode == 0:
-            callback = saved.stdout.decode().strip()
-        elif saved.returncode == 1:
-            choice = menu("How should Telnyx reach the voice receiver?", [
-                "Create or reuse NOX's dedicated public HTTPS service",
-                "Use an existing public HTTPS callback for the receiver on port 8080",
-            ])
-            callback = (configure_receiver_url(fly, org, sprite, name="nox-voice", port=8080, path="/telnyx")
-                        if choice == 0 else
-                        ask("Public HTTPS callback URL", valid=lambda value: value.startswith("https://")))
-        else:
-            raise SetupError("Could not inspect existing voice settings on the Sprite.")
-        discord_url = configure_receiver_url(fly, org, sprite, name="nox-discord", port=8081,
-                                             path="/discord/interactions")
-        print(f"    Telnyx Webhook URL: {callback}")
-        print(f"    Discord Interactions Endpoint URL: {discord_url}")
-        run(*remote, *command, "--sprite-config", "--callback-url", callback)
-        verify_discord_receiver(discord_url)
-        print(f"\n    Telnyx Mission Control → Voice API → your application → Webhook URL (POST):\n    {callback}")
-        print(f"    {TELNYX_PORTAL}\n    {TELNYX_CALL_CONTROL}")
-        print(f"\n    Discord Developer Portal → your app → General Information → Interactions Endpoint URL:\n    {discord_url}")
-        print(f"    {DISCORD_PORTAL}\n    {DISCORD_INTERACTIONS}")
-        print("    Save the Discord URL. Discord verifies the signed callback when you save.")
-        approve("Have you saved the URLs in the provider portals?")
+        if outreach:
+            configure_outreach(fly, org, sprite, remote, command, staging)
     finally:
         run(*remote, "--no-stdin", "--", "rm", "-rf", "--", staging, check=False, capture=True)
     if menu("Setup verified. What next?", [
@@ -277,6 +262,39 @@ def local_setup():
         "Return to this terminal",
     ]) == 0:
         run(*remote, "--tty", "--timeout", "12h", "--", "codex", "--no-daemon")
+
+
+def configure_outreach(fly, org, sprite, remote, command, staging):
+    heading(5, "Public HTTPS callbacks")
+    saved = run(*remote, "--no-stdin", "--dir", staging, "--", "python3", "-B", "setup-nox.py",
+                "--saved-voice-url", check=False, capture=True)
+    voice_port = 8080
+    if saved.returncode == 0:
+        callback = saved.stdout.decode().strip()
+    elif saved.returncode == 1:
+        choice = menu("How should Telnyx reach the voice receiver?", [
+            "Create or reuse NOX's dedicated public HTTPS service",
+            "Use an existing public HTTPS callback for the receiver on port 8080",
+        ])
+        if choice == 0:
+            callback, voice_port = configure_receiver_url(
+                fly, org, sprite, name="nox-voice", port=8082, legacy_port=8080, path="/telnyx")
+        else:
+            callback = ask("Public HTTPS callback URL", valid=lambda value: value.startswith("https://"))
+    else:
+        raise SetupError("Could not inspect existing voice settings on the Sprite.")
+    discord_url, _ = configure_receiver_url(fly, org, sprite, name="nox-discord", port=8081,
+                                           path="/discord/interactions")
+    print(f"    Telnyx Webhook URL: {callback}")
+    print(f"    Discord Interactions Endpoint URL: {discord_url}")
+    run(*remote, *command, "--sprite-config", "--callback-url", callback, "--voice-port", str(voice_port))
+    verify_discord_receiver(discord_url)
+    print(f"\n    Telnyx Mission Control → Voice API → your application → Webhook URL (POST):\n    {callback}")
+    print(f"    {TELNYX_PORTAL}\n    {TELNYX_CALL_CONTROL}")
+    print(f"\n    Discord Developer Portal → your app → General Information → Interactions Endpoint URL:\n    {discord_url}")
+    print(f"    {DISCORD_PORTAL}\n    {DISCORD_INTERACTIONS}")
+    print("    Save the Discord URL. Discord verifies the signed callback when you save.")
+    approve("Have you saved the URLs in the provider portals?")
 
 
 def connector_status(name, dashboard, providers=None):
@@ -333,13 +351,28 @@ def select_value(label, candidates, pattern):
     return ask(label, valid=pattern.fullmatch)
 
 
-def sprite_auth(dashboard):
+def verify_installation(command, repository=None):
+    import time
+
+    for _ in range(20):
+        result = run(command, "doctor", "--connectors", capture=True, check=False)
+        if result.returncode == 0:
+            break
+        time.sleep(1)
+    else:
+        raise SetupError("The NOX service did not become ready. Run ~/.local/bin/nox doctor --connectors on the Sprite.")
+    if repository:
+        run(command, "doctor", "--connectors", "--repo", repository)
+
+
+def sprite_auth(dashboard, outreach):
     os.environ["PYTHONPATH"] = str(Path.cwd() / "src")
     sys.path.insert(0, str(Path.cwd() / "src"))
     heading(2, "Codex and GitHub sign-in")
     if sys.version_info < (3, 11):
         raise SetupError("Install Python 3.11 or later on this Sprite.")
-    packages = [name for name in ("git", "gh", "openssl") if not shutil.which(name)]
+    tools = ("git", "gh", "openssl") if outreach else ("git", "gh")
+    packages = [name for name in tools if not shutil.which(name)]
     if not shutil.which("codex") and not shutil.which("npm"):
         packages.append("npm")
     if run(sys.executable, "-c", "import ensurepip", capture=True, check=False).returncode:
@@ -358,8 +391,10 @@ def sprite_auth(dashboard):
             if not shutil.which(name):
                 raise SetupError(f"Install {name} on the selected Sprite using {link}, then rerun setup.")
     from nox.adapters.codex import CodexRuntime
+    from nox.config import valid_repository
     from nox.github import GitHub
     from nox.installer import Layout, legacy_layout
+    from nox.models import ControlError
 
     if not CodexRuntime().check_available().available:
         print(f"    Sign in with your ChatGPT account. Device login may need to be enabled.\n    {CODEX_AUTH}")
@@ -374,13 +409,31 @@ def sprite_auth(dashboard):
     if run("gh", "auth", "status", "--hostname", "github.com", capture=True, check=False).returncode:
         print("    Authorize GitHub CLI for Git in your browser.\n    https://github.com/login/device")
         run("gh", "auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--web")
+    run("gh", "auth", "setup-git", "--hostname", "github.com")
     connector_status("github", dashboard)
-    GitHub.discover()
+    repository = ask("GitHub repository to verify (OWNER/REPO)", valid=valid_repository)
+    try:
+        github = GitHub.discover()
+        github.repository(repository)
+        route = f"/repos/{repository}"
+        github.request("GET", f"{route}/issues?per_page=1")
+        github.request("GET", f"{route}/pulls?per_page=1")
+    except ControlError as exc:
+        raise SetupError(f"The Fly GitHub connector could not read {repository} ({exc}). Check the repository grant.") from None
+    push = run("gh", "api", "--hostname", "github.com", route, "--jq", ".permissions.push",
+               capture=True, check=False)
+    if push.returncode or push.stdout.strip() != b"true":
+        raise SetupError(f"The GitHub CLI account needs permission to push branches to {repository}.")
+    layout = Layout.current()
     install_args = ["--register"]
-    if legacy_layout(Layout.current()).manifest.is_file():
+    if legacy_layout(layout).manifest.is_file():
         approve("Upgrade the previous installation to NOX, keeping its settings, jobs, and worktrees?")
         install_args.append("--migrate")
     run("bash", "install.sh", *install_args)
+    verify_installation(str(layout.binary("nox")), repository)
+    print("    Private NOX is ready. Give Codex a GitHub issue link and approve the work scope.")
+    if not outreach:
+        return
 
     heading(3, "Discord bot and Fly connector")
     print(f"    Create or reuse your Discord bot. Use its Installation link to invite it.\n    {DISCORD_PORTAL}")
@@ -401,7 +454,7 @@ def sprite_auth(dashboard):
     connector_status("deepgram", dashboard)
 
 
-def sprite_config(callback):
+def sprite_config(callback, voice_port):
     sys.path.insert(0, str(Path.cwd() / "src"))
     from nox.config import Config
     from nox.contact_policy import ContactPolicy, SIP_ADDRESS, SNOWFLAKE
@@ -484,6 +537,11 @@ def sprite_config(callback):
         discord_bytes = ((original_discord.rstrip() + b"\n") if original_discord else b"") + toml_fields(discord_fields)
 
     existing_contact = config.contact is not None
+    if existing_contact and config.contact.discord_channel:
+        try:
+            discord.verify_text_channel(config.contact.discord_channel)
+        except ControlError:
+            raise SetupError("The bot could not read the saved Discord channel. Check its permissions and connector policy.") from None
     if not existing_contact:
         mode = menu("Where should NOX ask questions before SIP fallback?", [
             "Discord server channel  ·  replies must come from your approved Discord user",
@@ -545,6 +603,7 @@ def sprite_config(callback):
                 "from_number": select_value("Approved E.164 caller ID", list(numbers), caller),
                 "sip_destination": destination,
                 "webhook_url": callback,
+                "receiver_port": voice_port,
                 "telnyx_public_key": ask("Telnyx signing public key",
                                         valid=lambda value: bool(re.fullmatch(r"[A-Za-z0-9+/]{43}=", value))),
             }
@@ -577,7 +636,7 @@ def sprite_config(callback):
                 if layout.config.read_bytes() != original_config:
                     raise SetupError("The agent profile changed during setup. Rerun the wizard to use the latest settings.")
                 run(*env_command, "-m", "nox.voice_receiver", "--config", str(selected_voice),
-                    "--state", str(staging / "state"))
+                    "--state", str(staging / "state"), "--verify-speech")
                 if voice_bytes is not None:
                     write_file(voice_file, voice_bytes)
                 if discord_bytes is not None:
@@ -590,16 +649,8 @@ def sprite_config(callback):
             raise SetupError(f"Could not finish setup ({exc.code}). Wait for active NOX work to finish and retry.") from None
         service = existing_manifest(layout)["service"]
         sprite_service("restart", service)
-        import time
-        for _ in range(20):
-            result = run(str(layout.binary("nox")), "doctor", "--connectors", capture=True, check=False)
-            if result.returncode == 0:
-                break
-            time.sleep(1)
-        else:
-            raise SetupError("The NOX service did not become ready after restart. Run nox doctor --connectors.")
-        print("    NOX is ready. Give Codex a GitHub issue link and approve the work scope.")
-        print("    New delegations use your saved Discord route and call if SIP is configured and the reply window expires.")
+        verify_installation(str(layout.binary("nox")))
+        print("    NOX saved the outreach settings. Finish the provider portal steps to enable callbacks.")
 
 
 def main():
@@ -610,6 +661,8 @@ def main():
     actions.add_argument("--sprite-config", action="store_true", help=argparse.SUPPRESS)
     actions.add_argument("--saved-voice-url", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--callback-url", help=argparse.SUPPRESS)
+    parser.add_argument("--voice-port", type=int, default=8080, help=argparse.SUPPRESS)
+    parser.add_argument("--outreach", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.callback_url is not None and not args.sprite_config:
         parser.error("--callback-url requires --sprite-config")
@@ -617,9 +670,9 @@ def main():
         if args.package:
             package(args.package)
         elif args.sprite_auth:
-            sprite_auth(args.sprite_auth)
+            sprite_auth(args.sprite_auth, args.outreach)
         elif args.sprite_config:
-            sprite_config(args.callback_url)
+            sprite_config(args.callback_url, args.voice_port)
         elif args.saved_voice_url:
             import tomllib
             sys.path.insert(0, str(Path.cwd() / "src"))

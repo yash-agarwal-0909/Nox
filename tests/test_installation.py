@@ -1,4 +1,5 @@
 import json
+import runpy
 import subprocess
 import tempfile
 import time
@@ -17,6 +18,35 @@ from nox.supervisor import Supervisor
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "Owner/Fixture"
+
+
+class SetupWizardTests(unittest.TestCase):
+    def test_voice_endpoint_uses_dedicated_port_and_reuses_legacy_endpoint(self):
+        wizard = runpy.run_path(str(ROOT / "setup-nox.py"))
+        configure_receiver = wizard["configure_receiver_url"]
+        main = {"endpoint": {"port": 8080, "protocol": "http"}, "exposure": "sprite"}
+        url = "https://nox-voice--dev--default--org.sprites.app"
+        for existing_port in (None, 8080):
+            with self.subTest(existing_port=existing_port):
+                port = existing_port or 8082
+                receiver = {"endpoint": {"port": port, "protocol": "http"}, "exposure": "public", "public_url": url}
+                after = {"http": main, "nox-voice": receiver}
+                before = after if existing_port else {"http": main}
+                with patch.dict(configure_receiver.__globals__, {
+                    "read_json": Mock(side_effect=[{"services": before}, {"services": after}]),
+                    "run": Mock(), "approve": Mock(),
+                }):
+                    self.assertEqual(configure_receiver("fly", "org", "dev", name="nox-voice", port=8082,
+                                                        legacy_port=8080, path="/telnyx"), (url + "/telnyx", port))
+                    command = configure_receiver.__globals__["run"]
+                    if existing_port:
+                        command.assert_not_called()
+                    else:
+                        command.assert_has_calls([
+                            call("fly", "sprites", "services", "register", "-o", "org", "-s", "dev", "nox-voice",
+                                 "--port", "8082", "--protocol", "http"),
+                            call("fly", "sprites", "config", "update", "-o", "org", "dev", "--public-service", "nox-voice"),
+                        ])
 
 
 class InstallationTests(unittest.TestCase):
